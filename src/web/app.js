@@ -141,7 +141,7 @@ function art(item, eager = false) {
     const img = new Image();
     img.alt = "";
     img.loading = eager ? "eager" : "lazy";
-    img.decoding = "async";
+    img.decoding = eager ? "sync" : "async";
     img.onerror = fallback;
     img.src = item.poster_url;
     node.append(img);

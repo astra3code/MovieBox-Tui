@@ -68,6 +68,8 @@ def exercise(browser, video, android):
     page.goto(BASE)
     page.wait_for_selector("#featured")
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    ids = page.locator("[id]").evaluate_all("nodes => nodes.map(node => node.id)")
+    assert len(ids) == len(set(ids))
     page.click("#add")
     page.reload()
     page.click("[data-view=saved]")
@@ -99,6 +101,12 @@ def exercise(browser, video, android):
         page.click("#direct")
         page.get_by_text("Download complete.").wait_for()
         assert page.evaluate("window.savedBytes") == video.stat().st_size
+    # Capture the exact clipboard argument without changing the host clipboard.
+    page.evaluate("""Object.defineProperty(navigator, "clipboard", {value: {
+        writeText: async text => { window.testClipboard = text; }
+    }})""")
+    page.click("#copy")
+    assert page.evaluate("window.testClipboard") == MEDIA
     page.click("#playerBtn")
     if android:
         assert "package=org.videolan.vlc;" in page.get_attribute("#vlc", "href")
