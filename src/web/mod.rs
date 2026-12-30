@@ -66,6 +66,28 @@ fn routes() -> Router {
                 )
             }),
         )
+        .route(
+            "/outfit.woff2",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "font/woff2")],
+                    &include_bytes!("outfit.woff2")[..],
+                )
+            }),
+        )
+        .route(
+            "/Outfit-OFL.txt",
+            get(async || include_str!("Outfit-OFL.txt")),
+        )
+        .route(
+            "/player.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("player.js"),
+                )
+            }),
+        )
         .route("/healthz", get(async || "ok"))
         .route("/api/catalog", get(catalog))
         .route("/api/details", get(details))
@@ -139,12 +161,34 @@ impl Title {
 
 async fn details(State(app): State<App>, Query(title): Query<Title>) -> Api<MediaDetails> {
     title.validate()?;
-    app.fetch(app.client.details(&title.id)).await
+    let Json(payload) = app.fetch(app.client.get_details(&title.id)).await?;
+    let mut details = adapt::moviebox_details_json_to_media_details(&payload)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    // Some provider responses use a comma-separated genre string.
+    let subject = payload
+        .pointer("/data/subject")
+        .or_else(|| payload.get("subject"))
+        .unwrap_or(&payload);
+    if details.genres.is_empty()
+        && let Some(text) = subject
+            .get("genre")
+            .or_else(|| subject.get("genres"))
+            .and_then(|v| v.as_str())
+    {
+        details.genres = text
+            .split([',', '|'])
+            .map(str::trim)
+            .filter(|g| !g.is_empty())
+            .map(String::from)
+            .collect();
+    }
+    Ok(Json(details))
 }
 
 #[derive(Serialize)]
 struct Stream {
     quality: Option<String>,
+    size_bytes: Option<u64>,
     url: String,
 }
 
@@ -166,6 +210,7 @@ async fn streams(State(app): State<App>, Query(title): Query<Title>) -> Api<Vec<
             }
             Some(Stream {
                 quality: release.quality,
+                size_bytes: release.size_bytes,
                 url: url.into(),
             })
         })
@@ -199,7 +244,8 @@ mod tests {
         for (path, expected) in [
             ("/healthz", "ok"),
             ("/", "<title>MovieBox</title>"),
-            ("/app.js", "navigate(false)"),
+            ("/app.js", "showFeature"),
+            ("/player.js", "intent://"),
             ("/app.css", "#hero"),
             ("/horizon.svg", "<svg"),
         ] {

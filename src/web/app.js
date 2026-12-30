@@ -1,35 +1,12 @@
-"use strict";
+import { setupPlayer } from "./player.js";
+
 const $ = (selector) => document.querySelector(selector);
-const list = new Map();
-try {
-  for (const item of JSON.parse(localStorage.getItem("moviebox-list") || "[]"))
-    list.set(item.id.value, item);
-} catch {
-  /* Session-only list if storage is blocked. */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
 }
-
-const grid = $("#grid"),
-  statusLine = $("#status"),
-  more = $("#more");
-let items = [],
-  page = 0,
-  query = "",
-  filter = "all",
-  saved = false,
-  catalogRequest;
-const mediaType = (item) =>
-  item.media_type === "series" ? "TV show" : "Movie";
-const join = (values) => values.filter(Boolean).join(" · ");
-
-async function api(path, params, signal) {
-  const response = await fetch(
-    "/api/" + path + "?" + new URLSearchParams(params),
-    { signal, cache: "no-store" },
-  );
-  if (!response.ok) throw new Error("Request failed: " + response.status);
-  return response.json();
-}
-
 function icon(id) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg"),
@@ -39,294 +16,516 @@ function icon(id) {
   svg.append(use);
   return svg;
 }
-
-function toggle(item) {
-  if (list.has(item.id.value)) list.delete(item.id.value);
-  else list.set(item.id.value, item);
-  try {
-    localStorage.setItem("moviebox-list", JSON.stringify([...list.values()]));
-  } catch {
-    statusLine.textContent = "Your list is only available for this session.";
-  }
-  render();
+function label(button, text) {
+  button.setAttribute("aria-label", text);
+  button.title = text;
 }
 
-function card(item) {
-  const box = document.createElement("article");
-  box.className = "card";
-  const button = document.createElement("button");
-  button.className = "poster";
-  const art = document.createElement("span");
-  art.className = "art";
+let toastTimer;
+function notice(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), 2300);
+}
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    notice("Changes will only last for this session.");
+    return false;
+  }
+}
+const people = read("moviebox-profiles", ["Me"]);
+let profile = read("moviebox-profile", 0);
+if (!people[profile]) profile = 0;
+const key = (index) => (index ? "moviebox-list-" + index : "moviebox-list");
+const lists = people.map(
+  (_, i) =>
+    new Map(
+      read(key(i), [])
+        .filter((item) => item?.id?.value)
+        .map((item) => [item.id.value, item]),
+    ),
+);
+const has = (item) => lists[profile].has(item.id.value);
+function avatar(index) {
+  const face = icon("avatar");
+  face.classList.add("face" + (index % 5));
+  return face;
+}
+function updateProfile() {
+  $("#profile").replaceChildren(avatar(profile));
+  label($("#profile"), people[profile] + " · Switch profile");
+}
+function selectProfile(index) {
+  profile = index;
+  store("moviebox-profile", index);
+  updateProfile();
+  $("#profiles").close();
+  render();
+  notice("Watching as " + people[index]);
+}
+$("#profile").onclick = () => {
+  $("#createProfile").hidden = true;
+  const cards = people.map((person, i) => {
+    const button = el("button");
+    button.append(avatar(i), el("span", "", person));
+    button.setAttribute("aria-pressed", String(i === profile));
+    button.onclick = () => selectProfile(i);
+    return button;
+  });
+  if (people.length < 6) {
+    const add = el("button");
+    add.append(icon("plus"), el("span", "", "New"));
+    add.onclick = () => {
+      $("#createProfile").hidden = false;
+      $("#createProfile input").focus();
+    };
+    cards.push(add);
+  }
+  $("#people").replaceChildren(...cards);
+  $("#profiles").showModal();
+};
+$("#createProfile").onsubmit = (e) => {
+  e.preventDefault();
+  const input = $("#createProfile input");
+  const name = input.value.trim();
+  if (!name || people.length >= 6) return;
+  people.push(name);
+  lists.push(new Map());
+  store("moviebox-profiles", people);
+  input.value = "";
+  selectProfile(people.length - 1);
+};
+updateProfile();
+
+function syncSave(button, item, withText = false) {
+  const active = has(item);
+  button.setAttribute("aria-pressed", String(active));
+  label(
+    button,
+    (active ? "Remove from my list: " : "Add to my list: ") + item.title,
+  );
+  button.replaceChildren(icon(active ? "check" : "plus"));
+  if (withText) button.append(active ? "In my list" : "My list");
+  button.onclick = () => {
+    const list = lists[profile];
+    if (active) list.delete(item.id.value);
+    else list.set(item.id.value, item);
+    if (store(key(profile), [...list.values()]) && !$("#viewer").open)
+      notice(active ? "Removed from my list" : "Added to my list");
+    syncSave(button, item, withText);
+    if (view === "saved") render();
+    for (const mark of document.querySelectorAll("[data-mark]")) {
+      if (mark.id !== "save" && mark.dataset.mark === item.id.value)
+        syncSave(mark, item);
+    }
+  };
+  button.dataset.mark = item.id.value;
+}
+
+function art(item, eager = false) {
+  const node = el("span", "art");
+  const fallback = () => node.replaceChildren(icon("movies"));
   if (/^https:\/\//i.test(item.poster_url)) {
     const img = new Image();
     img.alt = "";
-    img.loading = "lazy";
-    img.onerror = () => art.replaceChildren(icon("play"));
+    img.loading = eager ? "eager" : "lazy";
+    img.decoding = "async";
+    img.onerror = fallback;
     img.src = item.poster_url;
-    art.append(img);
-  } else art.append(icon("play"));
-  const name = document.createElement("strong"),
-    info = document.createElement("small");
-  name.textContent = name.title = item.title;
-  info.textContent = join([item.year, mediaType(item)]);
-  button.append(art, name, info);
-  button.onclick = () => show(item);
-  const mark = document.createElement("button");
-  mark.className = "mark";
-  const active = list.has(item.id.value);
-  mark.setAttribute("aria-pressed", String(active));
-  mark.setAttribute(
-    "aria-label",
-    (active ? "Remove from my list: " : "Save to my list: ") + item.title,
+    node.append(img);
+  } else fallback();
+  return node;
+}
+function facts(node, item) {
+  const tokens = [];
+  if (Number(item.imdb_rating) > 0) {
+    const rating = el("span", "rating");
+    rating.append(icon("star"), String(item.imdb_rating));
+    tokens.push(rating);
+  }
+  const genres = item.genres?.slice(0, 2).join(", ");
+  for (const value of [
+    item.year,
+    genres || (item.media_type === "series" ? "TV show" : "Movie"),
+    item.duration,
+  ]) {
+    if (value) tokens.push(el("span", "", value));
+  }
+  node.replaceChildren(...tokens);
+}
+async function api(path, params, signal) {
+  const res = await fetch("/api/" + path + "?" + new URLSearchParams(params), {
+    signal,
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Request failed: " + res.status);
+  return res.json();
+}
+const detailsCache = new Map();
+async function details(item, signal) {
+  const id = item.id.value;
+  if (!detailsCache.has(id)) {
+    const info = await api("details", { id }, signal);
+    if (detailsCache.size >= 40)
+      detailsCache.delete(detailsCache.keys().next().value);
+    detailsCache.set(id, info);
+  }
+  return detailsCache.get(id);
+}
+const show = setupPlayer({ $, icon, art, facts, api, details, syncSave });
+for (const button of document.querySelectorAll("dialog .close"))
+  button.onclick = () => button.closest("dialog").close();
+for (const dialog of document.querySelectorAll("dialog"))
+  dialog.onclick = (e) => {
+    if (e.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    )
+      dialog.close();
+  };
+
+const hero = $("#hero"),
+  library = $("#library"),
+  statusLine = $("#status"),
+  more = $("#more");
+let view = "home",
+  items = [],
+  page = 0,
+  query = "",
+  filter = "all",
+  catalogRequest,
+  featureRequest;
+let lineup = [],
+  current = 0;
+const curated = [
+  "Wildwood",
+  "The Odyssey",
+  "The Beast",
+  "Ray Gunn",
+  "Omega",
+  "Street Fighter",
+];
+function features() {
+  const movies = items.filter(
+    (item) => item.media_type === "movie" && item.poster_url,
   );
-  mark.append(icon("bookmark"));
-  mark.onclick = () => toggle(item);
+  const picks = curated
+    .map((name) => movies.find((item) => item.title === name))
+    .filter(Boolean);
+  lineup = [...new Set([...picks, ...movies, ...items])].slice(0, 6);
+  if (!lineup.length) return;
+  hero.hidden = false;
+  $("#thumbs").replaceChildren(
+    ...lineup.map((item, i) => {
+      const thumb = el("button", "thumb");
+      label(thumb, "Feature " + item.title);
+      thumb.append(art(item, true));
+      thumb.onclick = () => showFeature(i);
+      return thumb;
+    }),
+  );
+  $("#carousel").hidden = lineup.length === 1;
+  showFeature(current % lineup.length);
+}
+async function showFeature(index) {
+  featureRequest?.abort();
+  const { signal } = (featureRequest = new AbortController());
+  current = (index + lineup.length) % lineup.length;
+  const item = lineup[current];
+  for (const [i, btn] of [...$("#thumbs").children].entries())
+    btn.setAttribute("aria-pressed", String(i === current));
+  const image = art(item, true);
+  const poster = image.querySelector("img");
+  if (poster) poster.fetchPriority = "high";
+  $("#backdrop").replaceChildren(art(item, true), image);
+  $("#featured").textContent = item.title;
+  $("#featured").classList.toggle("long", item.title.length > 20);
+  facts($("#facts"), item);
+  $("#blurb").textContent = "";
+  $("#watchNow").onclick = () => show(item, "play");
+  $("#get").onclick = () => show(item, "downloads");
+  syncSave($("#add"), item);
+  try {
+    const info = await details(item, signal);
+    if (signal.aborted) return;
+    facts($("#facts"), info);
+    $("#blurb").textContent = info.description;
+  } catch {
+    /* Keep the title and controls available if metadata is delayed. */
+  }
+}
+$(".prev").onclick = () => showFeature(current - 1);
+$(".next").onclick = () => showFeature(current + 1);
+let touch;
+hero.addEventListener("touchstart", (event) => (touch = event.touches[0]), {
+  passive: true,
+});
+hero.addEventListener(
+  "touchend",
+  (event) => {
+    if (!touch || !lineup.length) return;
+    const delta = event.changedTouches[0].clientX - touch.clientX;
+    if (
+      Math.abs(delta) > 55 &&
+      Math.abs(event.changedTouches[0].clientY - touch.clientY) < 45
+    )
+      showFeature(current + (delta < 0 ? 1 : -1));
+    touch = null;
+  },
+  { passive: true },
+);
+
+function card(item) {
+  const box = el("article", "card"),
+    button = el("button", "poster"),
+    mark = el("button", "mark round");
+  button.title = item.title;
+  button.append(
+    art(item),
+    el("strong", "", item.title),
+    el(
+      "small",
+      "",
+      [item.year, item.media_type === "movie" ? "Movie" : "TV show"]
+        .filter(Boolean)
+        .join("  ·  "),
+    ),
+  );
+  button.onclick = () => show(item);
+  syncSave(mark, item);
   box.append(button, mark);
   return box;
 }
-
-function render() {
-  const all = saved ? [...list.values()].reverse() : items;
-  const visible = all.filter(
-    (item) => filter === "all" || item.media_type === filter,
-  );
-  grid.replaceChildren(...visible.map(card));
-  statusLine.textContent = visible.length
-    ? ""
-    : all.length
-      ? "No matching titles in this selection."
-      : saved
-        ? "Use the bookmark on a title to save it here."
-        : "No titles found. Try another search.";
-  for (const btn of $("#filters").children)
-    btn.setAttribute("aria-pressed", String(btn.dataset.type === filter));
+function shelf(title, entries, route) {
+  if (!entries.length) return;
+  const section = el("section", "shelf"),
+    top = el("div", "row"),
+    rail = el("div", "rail");
+  const all = el("button", "see", "See all");
+  all.onclick = () => navigate(route);
+  label(all, "See all " + title.toLowerCase());
+  const arrows = el("div", "arrows");
+  for (const direction of [-1, 1]) {
+    const btn = el("button", "round");
+    label(btn, (direction === 1 ? "Next " : "Previous ") + title.toLowerCase());
+    btn.append(icon("next"));
+    btn.onclick = () =>
+      rail.scrollBy({
+        left: direction * rail.clientWidth * 0.82,
+        behavior: "smooth",
+      });
+    arrows.append(btn);
+  }
+  function update() {
+    arrows.hidden = rail.scrollWidth <= rail.clientWidth + 1;
+    arrows.firstChild.disabled = rail.scrollLeft <= 1;
+    arrows.lastChild.disabled =
+      rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1;
+  }
+  rail.onscroll = update;
+  observer.observe(rail);
+  top.append(el("h2", "", title), all, arrows);
+  rail.append(...entries.slice(0, 14).map(card));
+  section.append(top, rail);
+  library.append(section);
+  rail.update = update;
 }
-
+const observer = new ResizeObserver((changes) =>
+  changes.forEach((entry) => entry.target.update()),
+);
+function render() {
+  observer.disconnect();
+  library.replaceChildren();
+  more.hidden = true;
+  statusLine.textContent = "";
+  if (view === "home" && items.length) {
+    features();
+    const movies = items.filter((item) => item.media_type === "movie");
+    shelf("Trending movies", movies, "movie");
+    shelf(
+      "TV shows",
+      items.filter((item) => item.media_type === "series"),
+      "series",
+    );
+    shelf(
+      "From the archives",
+      movies.filter(
+        (item) => item.year && Number(item.year) < new Date().getFullYear() - 3,
+      ),
+      "archive",
+    );
+    return;
+  }
+  if (view === "home") return;
+  const title = {
+    movie: "Movies",
+    series: "TV shows",
+    archive: "From the archives",
+    saved: "My list",
+    search: query ? "Results for “" + query + "”" : "Explore",
+  }[view];
+  const top = el("div", "row");
+  top.append(el("h1", "", title));
+  const all = view === "saved" ? [...lists[profile].values()].reverse() : items;
+  if (["saved", "search"].includes(view)) {
+    const filters = el("div", "filters");
+    for (const [value, name] of [
+      ["all", "All"],
+      ["movie", "Movies"],
+      ["series", "TV shows"],
+    ]) {
+      const btn = el("button", "", name);
+      btn.setAttribute("aria-pressed", String(filter === value));
+      btn.onclick = () => {
+        filter = value;
+        render();
+      };
+      filters.append(btn);
+    }
+    top.append(filters);
+  }
+  const visible = all.filter((item) =>
+    view === "archive"
+      ? item.year &&
+        item.media_type === "movie" &&
+        Number(item.year) < new Date().getFullYear() - 3
+      : filter === "all" || item.media_type === filter,
+  );
+  const grid = el("div", "grid");
+  grid.append(...visible.map(card));
+  library.append(top, grid);
+  if (!visible.length) {
+    statusLine.textContent =
+      view === "saved" && !all.length
+        ? "Use + on a title to save it to your list."
+        : "No matching titles. Try another search or filter.";
+  }
+  more.hidden =
+    view === "saved" || page >= 100 || !items.length || !canLoadMore;
+}
+const pageCache = new Map();
+let canLoadMore = true;
 async function load(next = 1) {
   catalogRequest?.abort();
-  const controller = (catalogRequest = new AbortController());
+  const { signal } = (catalogRequest = new AbortController());
+  more.hidden = true;
   if (next === 1) {
     items = [];
-    render();
-    for (let i = 0; i < 6; i++) {
-      const tile = document.createElement("div");
-      tile.className = "placeholder";
-      grid.append(tile);
-    }
+    page = 0;
+    canLoadMore = true;
+    observer.disconnect();
+    library.replaceChildren();
+    const ghost = el("div", "grid");
+    for (let i = 0; i < 6; i++) ghost.append(el("div", "placeholder"));
+    library.append(ghost);
   }
-  more.hidden = true;
-  $("#filters").hidden = true;
   statusLine.textContent = "Loading titles…";
   try {
-    const data = await api(
-      "catalog",
-      { q: query, page: next },
-      controller.signal,
-    );
-    if (controller.signal.aborted) return;
+    const cacheKey = query + "|" + next;
+    let data = pageCache.get(cacheKey);
+    if (!data) {
+      data = await api("catalog", { q: query, page: next }, signal);
+      if (signal.aborted) return;
+      if (pageCache.size >= 20) pageCache.delete(pageCache.keys().next().value);
+      pageCache.set(cacheKey, data);
+    }
     const ids = new Set(items.map((item) => item.id.value));
     const added = data.filter(
       (item) => !ids.has(item.id.value) && ids.add(item.id.value),
     );
     items.push(...added);
-    $("#filters").hidden = false;
     page = next;
+    canLoadMore = added.length > 0;
     render();
-    more.hidden = !added.length || page >= 100;
-    if (next > 1 && !added.length) statusLine.textContent = "End of results.";
+    if (!canLoadMore) {
+      more.hidden = true;
+      if (next > 1) statusLine.textContent = "End of results.";
+      else if (view === "home")
+        statusLine.textContent = "No titles available right now.";
+    }
   } catch {
-    if (controller.signal.aborted) return;
+    if (signal.aborted) return;
     render();
+    more.hidden = true;
     statusLine.textContent =
       "The catalog is unavailable. You can still open a video from your device.";
-    const retry = document.createElement("button");
-    retry.textContent = "Retry";
-    retry.className = "outline";
+    const retry = el("button", "secondary", "Retry");
     retry.onclick = () => load(next);
     statusLine.append(retry);
   }
 }
+more.onclick = () => load(page + 1);
 
-function navigate(toList, term = "") {
+function navigate(destination, term = "", remember = true) {
+  if (remember && (destination !== view || query !== term)) {
+    history.pushState({ destination, term }, "", location.pathname);
+  }
+  featureRequest?.abort();
   catalogRequest?.abort();
-  saved = toList;
+  view = destination;
   query = term;
-  filter = "all";
-  $("#discover").setAttribute("aria-pressed", String(!saved));
-  $("#saved").setAttribute("aria-pressed", String(saved));
-  $("#hero").hidden = saved;
+  filter = ["movie", "series"].includes(view) ? view : "all";
+  for (const btn of document.querySelectorAll("nav button"))
+    btn.setAttribute("aria-pressed", String(btn.dataset.view === view));
+  hero.hidden = true;
+  document.body.classList.toggle("home", view === "home");
+  $("#searchForm").hidden = view !== "search";
   $("#query").value = term;
-  $("#heading").textContent = saved
-    ? "My list"
-    : query
-      ? "Results for “" + term + "”"
-      : "Trending now";
-  more.hidden = true;
-  $("#filters").hidden = false;
-  if (saved) render();
+  window.scrollTo(0, 0);
+  if (view === "saved") render();
   else load();
+  if (view === "search" && !term) $("#query").focus();
 }
-
-$("#discover").onclick = () => navigate(false);
-$("#saved").onclick = () => navigate(true);
-$("form").onsubmit = (event) => {
-  event.preventDefault();
-  navigate(false, $("#query").value.trim());
+for (const btn of document.querySelectorAll("nav button"))
+  btn.onclick = () => navigate(btn.dataset.view);
+$(".brand").onclick = (e) => {
+  e.preventDefault();
+  navigate("home");
+};
+$("#find").onclick = () => navigate("search");
+$("#searchForm").onsubmit = (e) => {
+  e.preventDefault();
+  $("#query").blur();
+  navigate("search", $("#query").value.trim());
 };
 $("#query").onsearch = () => {
-  if (query && !$("#query").value) navigate(false);
+  if (query && !$("#query").value) navigate("search");
 };
-more.onclick = () => load(page + 1);
-for (const button of $("#filters").children)
-  button.onclick = () => {
-    filter = button.dataset.type;
-    render();
-  };
-
-const dialog = $("dialog"),
-  video = $("video"),
-  feedback = $("#feedback");
-const season = $("#season"),
-  episode = $("#episode"),
-  quality = $("#quality"),
-  watch = $("#watch");
-let detailRequest, fileUrl;
-function resetVideo() {
-  video.pause();
-  video.removeAttribute("src");
-  video.load();
-  video.hidden = quality.hidden = true;
-  feedback.textContent = "";
-}
-dialog.onclose = () => {
-  detailRequest?.abort();
-  resetVideo();
-  if (fileUrl) URL.revokeObjectURL(fileUrl);
-  fileUrl = null;
-};
-$(".close").onclick = () => dialog.close();
-video.onerror = () => {
-  if (video.hasAttribute("src"))
-    feedback.textContent = fileUrl
-      ? "This browser cannot play this file format."
-      : "This source could not be played in your browser. Try another quality or a local file.";
-};
-function play(url) {
-  feedback.textContent = "";
-  video.hidden = false;
-  video.src = url;
-  video.play().catch((error) => {
-    if (error.name === "NotAllowedError")
-      feedback.textContent = "Press play on the video to start.";
-  });
-}
-$("#open").onclick = () => $("#file").click();
-$("#file").onchange = (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  event.target.value = "";
-  $("#title").textContent = file.name;
-  $("#options").hidden = true;
-  $("#meta").textContent = "Local file · Stays on this device";
-  $("#synopsis").textContent = "";
-  dialog.showModal();
-  fileUrl = URL.createObjectURL(file);
-  play(fileUrl);
-};
-
-async function show(item) {
-  const { signal } = (detailRequest = new AbortController());
-  const id = item.id.value;
-  $("#title").textContent = item.title;
-  $("#meta").textContent = join([mediaType(item), item.year]);
-  $("#synopsis").textContent = "";
-  $("#options").hidden = false;
-  season.hidden = episode.hidden = true;
-  watch.disabled = true;
-  const save = $("#save");
-  const label = () =>
-    (save.textContent = list.has(id) ? "Remove from my list" : "+ My list");
-  label();
-  save.onclick = () => {
-    toggle(item);
-    label();
-  };
-  feedback.textContent = "Loading details…";
-  dialog.showModal();
-  let series = item.media_type === "series";
-  try {
-    const details = await api("details", { id }, signal);
-    if (signal.aborted) return;
-    $("#meta").textContent = join([
-      mediaType(details),
-      details.year,
-      details.duration,
-      ...details.genres,
-    ]);
-    $("#synopsis").textContent = details.description;
-    feedback.textContent = "";
-    const seasons = details.seasons.filter((s) => s.episodes.length);
-    series = series || details.media_type === "series" || seasons.length > 0;
-    if (series) {
-      if (!seasons.length) {
-        feedback.textContent = "No episodes are available.";
-        return;
-      }
-      season.hidden = episode.hidden = false;
-      season.replaceChildren(
-        ...seasons.map((s) => new Option("Season " + s.number, s.number)),
-      );
-      season.onchange = () => {
-        resetVideo();
-        const episodes = seasons[season.selectedIndex].episodes;
-        episode.replaceChildren(
-          ...episodes.map(
-            (e) => new Option(join(["Episode " + e.number, e.title]), e.number),
-          ),
-        );
-      };
-      season.onchange();
-      episode.onchange = resetVideo;
-    }
-  } catch {
-    if (signal.aborted) return;
-    feedback.textContent = "Details are unavailable. Try reopening this title.";
-    if (series) return;
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "/" &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !document.querySelector("dialog[open]") &&
+    e.target.tagName !== "INPUT"
+  ) {
+    e.preventDefault();
+    navigate("search");
   }
-  watch.disabled = season.disabled = episode.disabled = false;
-  watch.onclick = async () => {
-    resetVideo();
-    feedback.textContent = "Looking for playable sources…";
-    watch.disabled = season.disabled = episode.disabled = true;
-    try {
-      const sources = await api(
-        "streams",
-        {
-          id,
-          season: series ? season.value : 0,
-          episode: series ? episode.value : 0,
-        },
-        signal,
-      );
-      if (signal.aborted) return;
-      if (!sources.length) throw new Error("No sources");
-      quality.replaceChildren(
-        ...sources.map(
-          (s, i) => new Option(join(["Source " + (i + 1), s.quality]), i),
-        ),
-      );
-      quality.hidden = sources.length < 2;
-      quality.onchange = () => play(sources[quality.selectedIndex].url);
-      quality.onchange();
-    } catch {
-      if (!signal.aborted)
-        feedback.textContent =
-          "No browser-ready source available. Try again later.";
-    } finally {
-      if (!signal.aborted)
-        watch.disabled = season.disabled = episode.disabled = false;
-    }
-  };
-}
-navigate(false);
+});
+window.addEventListener("popstate", (event) => {
+  for (const dialog of document.querySelectorAll("dialog[open]"))
+    dialog.close();
+  navigate(event.state?.destination || "home", event.state?.term || "", false);
+});
+navigate(
+  history.state?.destination || "home",
+  history.state?.term || "",
+  false,
+);

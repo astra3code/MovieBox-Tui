@@ -2,104 +2,308 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08080b" />
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src https: 'self'; media-src https: blob:; object-src 'none'; base-uri 'none'; form-action 'self'"
+      content="default-src 'self'; img-src https: 'self'; media-src https: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
     <title>MovieBox</title>
+    <link
+      rel="preload"
+      href="/outfit.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/app.css" />
-    <script defer src="/app.js"></script>
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="bookmark" viewBox="0 0 24 24">
+      <defs>
+        <linearGradient id="pink" x1="0" y1="0" x2="0.86" y2="1">
+          <stop stop-color="#ffbf85" />
+          <stop offset=".44" stop-color="#f574b8" />
+          <stop offset="1" stop-color="#833bff" />
+        </linearGradient>
+      </defs>
+      <symbol id="logo" viewBox="0 0 40 40">
+        <rect width="40" height="40" rx="12" fill="url(#pink)" stroke="none" />
+        <path d="m14 10 12 10-12 10" stroke-width="4.2" stroke="white" />
+        <path
+          d="m12 15 6 5-6 5"
+          stroke-width="2.6"
+          stroke="white"
+          opacity=".85"
+        />
+      </symbol>
+      <symbol id="heart" viewBox="0 0 24 24">
         <path d="M6 21V5q0-2 2-2h8q2 0 2 2v16l-6-4z" />
       </symbol>
       <symbol id="play" viewBox="0 0 24 24">
-        <path d="M6 4v16l14-8z" fill="currentColor" />
+        <path
+          d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M3 15v3q0 3 3 3h12q3 0 3-3v-3" />
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M5 12h14M12 5v14" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="m4 12 5 5L20 6" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M6 18 18 6" />
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7.5" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="star" viewBox="0 0 24 24">
+        <path
+          d="m12 2 3 6.5 7 .8-5.2 5 1.5 7-6.3-3.5L5.7 21l1.5-6.7L2 9.3l7-.8z"
+          fill="currentColor"
+        />
+      </symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="external" viewBox="0 0 24 24">
+        <path
+          d="M13 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-8M10 14 21 3m-6 0h6v6"
+        />
+      </symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="3" />
+        <path d="M16 5a2 2 0 0 0-2-2H5q-2 0-2 2v9q0 2 2 2" />
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24">
+        <path
+          d="M3 11q0-1.5 1-2.5L11 3q1-1 2 0l7 5.5q1 1 1 2.5v8a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"
+        />
+      </symbol>
+      <symbol id="movies" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="4" />
+        <path d="m10 9 5 3-5 3z" />
+      </symbol>
+      <symbol id="tv" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="14" rx="3" />
+        <path d="M8 21h8" />
+      </symbol>
+      <symbol id="folder" viewBox="0 0 24 24">
+        <path
+          d="M2 18V6q0-2 2-2h6l3 3h7q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20"
+        />
+      </symbol>
+      <symbol id="share" viewBox="0 0 24 24">
+        <path d="M12 16V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2" />
+      </symbol>
+      <symbol id="avatar" viewBox="0 0 48 48">
+        <g stroke="none">
+          <rect width="48" height="48" rx="24" fill="#635083" />
+          <path d="M5 48q2-13 19-13t19 13" fill="#ffa34f" />
+          <rect x="19" y="31" width="10" height="9" rx="5" fill="#cd7852" />
+          <circle cx="11" cy="24" r="4" fill="#f19c76" />
+          <circle cx="37" cy="24" r="4" fill="#f19c76" />
+          <rect x="11" y="7" width="26" height="29" rx="13" fill="#ffbb8c" />
+          <path
+            d="M10 22C2 11 17 0 26 5q7-5 12 4-2 0-3 1 8 4 2 12l-4-9q-5 6-18 4l2-3Z"
+            fill="#2a1927"
+          />
+          <circle cx="18.5" cy="23" r="1.7" fill="#211523" />
+          <circle cx="29.5" cy="23" r="1.7" fill="#211523" />
+          <path d="M20 29q4 5 8 0" stroke="#712e36" stroke-width="1.6" />
+        </g>
       </symbol>
     </svg>
     <header>
-      <div class="wrap bar">
-        <a href="/" class="brand"
-          ><svg viewBox="0 0 40 40" aria-hidden="true">
-            <rect
-              x="2"
-              y="4"
-              width="36"
-              height="32"
-              rx="10"
-              fill="currentColor"
-            />
-            <path d="M16 12v16l13-8z" fill="#111" /></svg
-          >Movie<span>Box</span></a
+      <a href="#" class="brand" aria-label="MovieBox home"
+        ><svg><use href="#logo" /></svg>MovieBox</a
+      >
+      <nav aria-label="Main">
+        <button data-view="home">
+          <svg><use href="#home" /></svg>Home
+        </button>
+        <button data-view="movie">
+          <svg><use href="#movies" /></svg>Movies
+        </button>
+        <button data-view="series">
+          <svg><use href="#tv" /></svg>TV shows
+        </button>
+        <button data-view="search">
+          <svg><use href="#search" /></svg>Search
+        </button>
+        <button data-view="saved">
+          <svg><use href="#heart" /></svg>My list
+        </button>
+      </nav>
+      <div class="tools">
+        <button id="find" aria-label="Search">
+          <svg><use href="#search" /></svg><span>Search movies, shows</span
+          ><kbd>/</kbd>
+        </button>
+        <button
+          id="open"
+          class="round"
+          aria-label="Open local video"
+          title="Open local video"
         >
-        <nav>
-          <button id="discover" aria-pressed="true">Discover</button>
-          <button id="saved" aria-pressed="false">
-            <svg><use href="#bookmark" /></svg>My list
-          </button>
-        </nav>
-        <button class="outline" id="open">
-          <svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11z" /></svg>Open
-          file
+          <svg><use href="#folder" /></svg>
         </button>
         <input id="file" type="file" accept="video/*" hidden />
+        <button id="profile" aria-label="Switch profile">
+          <svg><use href="#avatar" /></svg>
+        </button>
       </div>
     </header>
-    <main class="wrap">
-      <section id="hero">
-        <h1>What's playing<span>?</span></h1>
-        <form role="search">
-          <svg viewBox="0 0 24 24">
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" />
-          </svg>
+    <main>
+      <section id="hero" aria-label="Featured" hidden>
+        <div id="backdrop" aria-hidden="true"></div>
+        <div class="feature">
+          <div class="eyebrow"><i></i> Spotlight</div>
+          <h1 id="featured" aria-live="polite"></h1>
+          <div id="facts" class="meta"></div>
+          <p id="blurb"></p>
+          <div class="actions">
+            <button id="watchNow" class="primary">
+              <svg><use href="#play" /></svg>Watch now
+            </button>
+            <button id="add" class="round"></button>
+            <button
+              id="get"
+              class="round"
+              aria-label="Download options"
+              title="Download options"
+            >
+              <svg><use href="#download" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="carousel">
+          <button class="round prev" aria-label="Previous feature">
+            <svg><use href="#next" /></svg>
+          </button>
+          <div id="thumbs"></div>
+          <button class="round next" aria-label="Next feature">
+            <svg><use href="#next" /></svg>
+          </button>
+        </div>
+      </section>
+      <div class="content">
+        <form id="searchForm" role="search" hidden>
+          <svg><use href="#search" /></svg>
           <input
             id="query"
             type="search"
             maxlength="100"
             placeholder="Search movies and TV shows"
             aria-label="Search movies and TV shows"
+            autocomplete="off"
           />
-          <button aria-label="Search">
-            <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
-          </button>
+          <button class="primary">Search</button>
         </form>
-      </section>
-      <div class="toolbar">
-        <h2 id="heading">Trending now</h2>
-        <div id="filters" role="group" aria-label="Filter results">
-          <button data-type="all" aria-pressed="true">All</button>
-          <button data-type="movie" aria-pressed="false">Movies</button>
-          <button data-type="series" aria-pressed="false">TV shows</button>
-        </div>
+        <div id="library"></div>
+        <div id="status" role="status"></div>
+        <button class="secondary" id="more" hidden>Load more</button>
       </div>
-      <div id="grid"></div>
-      <div id="status" role="status"></div>
-      <button class="outline" id="more" hidden>Load more</button>
     </main>
-    <dialog aria-labelledby="title">
-      <button class="close" aria-label="Close">
-        <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+    <dialog id="viewer" aria-labelledby="title">
+      <button class="close round" aria-label="Close">
+        <svg><use href="#close" /></svg>
       </button>
-      <h2 id="title"></h2>
-      <p id="meta"></p>
-      <p id="synopsis"></p>
-      <div id="options">
-        <select aria-label="Season" id="season" hidden></select>
-        <select aria-label="Episode" id="episode" hidden></select>
-        <button class="primary" id="watch">
-          <svg><use href="#play" /></svg>Play
-        </button>
-        <button class="outline" id="save"></button>
-      </div>
-      <p id="feedback" role="status"></p>
       <video controls playsinline hidden></video>
-      <select id="quality" aria-label="Choose source" hidden></select>
+      <div class="body">
+        <div class="details">
+          <div id="cover"></div>
+          <div class="description">
+            <h2 id="title"></h2>
+            <div id="meta" class="meta"></div>
+            <p id="synopsis"></p>
+            <button id="save"></button>
+          </div>
+        </div>
+        <div id="options">
+          <div id="selectors">
+            <label hidden>Season<select id="season"></select></label>
+            <label hidden>Episode<select id="episode"></select></label>
+            <label hidden>Quality<select id="quality"></select></label>
+          </div>
+          <div id="controls">
+            <button class="primary" id="watch">
+              <svg><use href="#play" /></svg>Play
+            </button>
+            <button
+              class="secondary"
+              id="downloadBtn"
+              aria-controls="downloads"
+            >
+              <svg><use href="#download" /></svg>Download
+            </button>
+            <button class="secondary" id="playerBtn" aria-controls="players">
+              <svg><use href="#external" /></svg>External player
+            </button>
+          </div>
+          <section class="panel" id="downloads" hidden>
+            <h3>Download video</h3>
+            <div class="choices">
+              <a id="direct" target="_blank" rel="noopener noreferrer"
+                ><svg><use href="#download" /></svg>Save file</a
+              >
+              <a id="dm">1DM</a>
+              <a id="dmPlus">1DM+</a>
+            </div>
+            <p id="downloadHelp"></p>
+          </section>
+          <section class="panel" id="players" hidden>
+            <h3>Open in another player</h3>
+            <div class="choices">
+              <a id="vlc">VLC</a><a id="mx">MX Player</a>
+              <a id="other">Choose app</a>
+              <a id="playlist"
+                ><svg><use href="#download" /></svg>Save playlist</a
+              >
+            </div>
+            <p id="playerHelp"></p>
+          </section>
+          <div id="links" hidden>
+            <button id="copy">
+              <svg><use href="#copy" /></svg>Copy link
+            </button>
+            <button id="send">
+              <svg><use href="#share" /></svg>Share
+            </button>
+            <button id="refresh">Refresh links</button>
+          </div>
+          <input id="manual" aria-label="Video URL" readonly hidden />
+        </div>
+        <p id="feedback" role="status"></p>
+        <button class="secondary" id="retry" hidden>Try again</button>
+      </div>
     </dialog>
+    <dialog id="profiles" aria-labelledby="who">
+      <button class="close round" aria-label="Close profiles">
+        <svg><use href="#close" /></svg>
+      </button>
+      <h2 id="who">Who’s watching?</h2>
+      <div id="people"></div>
+      <form id="createProfile" hidden>
+        <input
+          maxlength="20"
+          placeholder="Profile name"
+          aria-label="Profile name"
+          required
+        /><button class="primary">Add</button>
+      </form>
+      <p>Profiles and watchlists stay on this device.</p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
   </body>
 </html>
