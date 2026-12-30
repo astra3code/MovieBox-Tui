@@ -25,10 +25,14 @@ def mock_api(route):
     if url.path == "/api/catalog":
         if query.get("q") == ["error"]:
             return route.fulfill(status=502)
+        if query.get("kind")==["series"] and not query.get("q"):
+            start = 0 if query["page"]==["1"] else 12
+            return route.fulfill(json=[dict(SERIES, title=f"Show {n}", id={"value":str(n+3)})
+                                       for n in range(start,start+14)])
         return route.fulfill(json=[SERIES] if query.get("q") else [MOVIE, SERIES])
     if url.path == "/api/details":
         if query["id"] == ["1"]:
-            return route.fulfill(json=dict(MOVIE, seasons=[]))
+            return route.fulfill(json=dict(MOVIE, seasons=[], trailer_url="https://macdn.aoneroom.com/preview.mp4"))
         return route.fulfill(json=dict(SERIES, seasons=[
             dict(number=1, episodes=[dict(number=1), dict(number=2)]),
             dict(number=2, episodes=[dict(number=3)]),
@@ -44,9 +48,9 @@ def mock_api(route):
     return route.abort()
 
 
-def check_playback(page):
+def check_preview(page):
     for _ in range(50):
-        if page.locator("video").evaluate("el => el.currentTime > 0"):
+        if page.frame_locator("#screen iframe").locator("video").evaluate("el => el.currentTime > 0"):
             return
         page.wait_for_timeout(100)
     raise AssertionError(page.inner_text("#feedback"))
@@ -60,16 +64,41 @@ def exercise(browser, video, android):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route("**/api/**", mock_api)
-    page.route("https://media.invalid/**", lambda route: route.fulfill(
-        path=video, content_type="video/webm", headers={
-            "Access-Control-Allow-Origin": "*",
-            "Content-Disposition": "attachment; filename=sample.webm",
-        }))
+    def block_full_media(route):
+        errors.append("attempted full-length media request")
+        route.abort()
+    page.route("https://media.invalid/**", block_full_media)
+    page.route("https://macdn.aoneroom.com/preview.mp4", lambda route:
+               route.fulfill(path=video, content_type="video/webm"))
+    page.route("https://v3-cinemeta.strem.io/**", lambda route: route.fulfill(
+        headers={"Access-Control-Allow-Origin":"*"},
+        json={"metas":[dict(name="Sample series", releaseInfo="2024",id="tt002")],
+              "meta":{"trailers":[dict(type="Trailer",source="123456789ab")]}}))
+    page.route("https://www.youtube-nocookie.com/**", lambda route:
+               route.fulfill(body="<p>Trailer frame</p>", content_type="text/html"))
     page.goto(BASE)
     page.wait_for_selector("#featured")
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
     ids = page.locator("[id]").evaluate_all("nodes => nodes.map(node => node.id)")
     assert len(ids) == len(set(ids))
+    assert page.locator("video,#watch,#file,#direct").count() == 0
+    page.wait_for_selector(".tvRow .poster")
+    assert page.locator(".tvRow .poster").count() == 14
+    page.click("[data-view=series]")
+    page.wait_for_selector(".grid .poster")
+    assert page.locator(".grid .poster").count() == 14
+    page.click("#more")
+    page.wait_for_selector(".grid .card:nth-child(26)")
+    assert page.locator(".grid .poster").count() == 26
+    page.click("[data-view=home]")
+    page.click("#heroTrailer")
+    check_preview(page)
+    page.click("#trailer .close")
+    page.wait_for_selector("#screen iframe",state="detached")
+    page.click("#openPlayer")
+    page.wait_for_selector("#players")
+    assert page.locator("video,iframe").count() == 0
+    page.click("#viewer .close")
     page.click("#add")
     page.reload()
     page.click("[data-view=saved]")
@@ -81,9 +110,9 @@ def exercise(browser, video, android):
     assert page.locator(".card").count() == 0
     page.click("[data-view=home]")
     page.click("#get")
-    page.wait_for_selector("#direct")
+    page.wait_for_selector("#downloads")
     assert page.locator("#quality option").count() == 3
-    assert page.get_attribute("#direct", "href") == MEDIA
+    assert page.locator("#direct").count()==0
     if android:
         for button, package in [("#dm", "idm.internet.download.manager"),
                                 ("#dmPlus", "idm.internet.download.manager.plus")]:
@@ -93,14 +122,7 @@ def exercise(browser, video, android):
             assert f"package={package};" in uri
     else:
         assert not page.is_visible("#dm")
-        # Exercise the streaming file picker branch without OS interaction.
-        page.evaluate("""() => {window.savedBytes=0;
-          window.showSaveFilePicker=async()=>({createWritable:async()=>new WritableStream({
-            write(chunk){window.savedBytes+=chunk.byteLength}
-          })})}""")
-        page.click("#direct")
-        page.get_by_text("Download complete.").wait_for()
-        assert page.evaluate("window.savedBytes") == video.stat().st_size
+        assert "Android" in page.inner_text("#downloadHelp")
     # Capture the exact clipboard argument without changing the host clipboard.
     page.evaluate("""Object.defineProperty(navigator, "clipboard", {value: {
         writeText: async text => { window.testClipboard = text; }
@@ -116,10 +138,9 @@ def exercise(browser, video, android):
     assert saved.value.path().read_text().splitlines() == ["#EXTM3U", MEDIA]
     page.select_option("#quality", index=2)
     assert page.is_disabled("#downloadBtn")
-    assert not page.get_attribute("#direct", "href")
+    assert not page.get_attribute("#dm", "href")
     page.select_option("#quality", index=0)
-    page.click("#watch")
-    check_playback(page)
+    assert page.locator("video,iframe").count() == 0
     page.click("#viewer .close")
     page.click("[data-view=search]" if android else "#find")
     page.fill("#query", "movie & show")
@@ -131,15 +152,17 @@ def exercise(browser, video, android):
     assert page.input_value("#episode") == "3"
     page.select_option("#quality", index=1)
     page.click("#downloadBtn")
-    assert page.get_attribute("#direct", "href").endswith("ep=3")
-    assert "S2E3" in page.get_attribute("#direct", "download")
+    assert "?ep=3#Intent;" in page.get_attribute("#dm", "href")
+    assert "S2E3" in page.get_attribute("#playlist", "download")
+    page.click("#trailerBtn")
+    page.wait_for_selector("#screen iframe")
+    assert page.get_attribute("#screen iframe","src").startswith("https://www.youtube-nocookie.com/embed/123456789ab?")
+    page.click("#trailer .close")
+    page.wait_for_selector("#screen iframe",state="detached")
     page.click("#viewer .close")
     page.fill("#query", "error")
     page.press("#query", "Enter")
     page.wait_for_selector("#status button")
-    page.set_input_files("#file", video)
-    check_playback(page)
-    assert not page.is_visible("#controls")
     assert not errors, errors
     page.close()
 

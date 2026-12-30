@@ -25,8 +25,7 @@ function sourceInfo(source) {
     const ext = url.pathname.split(".").pop().toLowerCase();
     const file = fileTypes.has(ext);
     const mime = types.get(ext) || "video/*";
-    const supported = !!document.createElement("video").canPlayType(mime);
-    const rank = (file ? 2 : 0) + (supported ? 1 : 0);
+    const rank = file ? 1 : 0;
     return { ...source, url: url.href, ext, mime, file, rank };
   } catch {
     return null;
@@ -74,19 +73,15 @@ function safeName(text) {
 
 export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
   const dialog = $("#viewer"),
-    video = $("video"),
     feedback = $("#feedback");
   const season = $("#season"),
     episode = $("#episode"),
     quality = $("#quality");
-  const watch = $("#watch"),
-    download = $("#downloadBtn"),
+  const download = $("#downloadBtn"),
     player = $("#playerBtn");
-  const direct = $("#direct"),
-    manual = $("#manual");
+  const manual = $("#manual");
   let controller,
     streamRequest,
-    localUrl,
     playlistUrl,
     item,
     sources = [],
@@ -95,7 +90,7 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
   const say = (message) => (feedback.textContent = message);
   const syncControls = () => {
     const source = selected();
-    watch.disabled = player.disabled = !source;
+    player.disabled = !source;
     download.disabled = !source?.file;
     download.title =
       source && !source.file ? "Select a video file to download" : "Download";
@@ -110,15 +105,8 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     manual.hidden = true;
     if (id) $("#" + id).scrollIntoView({ block: "nearest" });
   }
-  function clearVideo() {
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-    video.hidden = true;
-  }
   function reset() {
     streamRequest?.abort();
-    clearVideo();
     if (playlistUrl) URL.revokeObjectURL(playlistUrl);
     playlistUrl = null;
     for (const a of dialog.querySelectorAll("a")) a.removeAttribute("href");
@@ -136,43 +124,7 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
   dialog.onclose = () => {
     controller?.abort();
     reset();
-    if (localUrl) URL.revokeObjectURL(localUrl);
-    localUrl = null;
-    dialog.classList.remove("local");
   };
-  video.onerror = () => {
-    if (!video.hasAttribute("src")) return;
-    say(
-      localUrl
-        ? "Your browser cannot play this file format."
-        : "This source could not play here. Try another quality or an external player.",
-    );
-  };
-  function play(url) {
-    say("");
-    panel(null);
-    video.hidden = false;
-    video.src = url;
-    dialog.scrollTop = 0;
-    video.play().catch((error) => {
-      if (error.name === "NotAllowedError")
-        say("Press play on the video to start.");
-    });
-  }
-  $("#open").onclick = () => $("#file").click();
-  $("#file").onchange = (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-    event.target.value = "";
-    dialog.classList.add("local");
-    $("#title").textContent = file.name;
-    $("#meta").textContent = "Local file · Stays on this device";
-    $("#synopsis").textContent = "";
-    dialog.showModal();
-    localUrl = URL.createObjectURL(file);
-    play(localUrl);
-  };
-
   async function copyLink() {
     const source = selected();
     if (!source) return;
@@ -197,61 +149,6 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     } catch (error) {
       if (error.name !== "AbortError")
         say("Sharing is unavailable. Try Copy link.");
-    }
-  };
-  // Stream large files to disk where the browser and CDN support it.
-  // Other browsers handle the direct link themselves, without buffering a movie in RAM.
-  let saving = false;
-  direct.onclick = async (e) => {
-    const source = selected();
-    if (!source?.file || saving) {
-      e.preventDefault();
-      if (saving) say("Another file is saving. Wait for it to finish.");
-      return;
-    }
-    const fallback =
-      "If the video opens in a tab, use its menu to save it or choose 1DM on Android.";
-    if (
-      !window.showSaveFilePicker ||
-      android ||
-      ios ||
-      direct.dataset.native === "yes"
-    ) {
-      say(fallback);
-      return;
-    }
-    e.preventDefault();
-    const report = (msg) => {
-      if (selected() === source) say(msg);
-    };
-    saving = true;
-    try {
-      const handle = await window.showSaveFilePicker({
-        suggestedName: direct.download,
-      });
-      report("Saving file… Keep this tab open.");
-      const response = await fetch(source.url, {
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-      });
-      if (
-        response.status !== 200 ||
-        !response.body ||
-        /text\/|json|xml/i.test(response.headers.get("content-type") || "")
-      )
-        throw new Error("No video");
-      await response.body.pipeTo(await handle.createWritable());
-      report("Download complete.");
-    } catch (error) {
-      if (error.name === "AbortError") report("Save cancelled.");
-      else if (source === selected()) {
-        direct.dataset.native = "yes";
-        report(
-          "Direct saving is unavailable. Select Save file again to open the video in a tab, then use Save video as.",
-        );
-      }
-    } finally {
-      saving = false;
     }
   };
   const filename = () => {
@@ -293,10 +190,7 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
       android || ios
         ? "Choose an installed app. If nothing opens, copy the link and open it as a network stream."
         : "Open the playlist in VLC or another media player, or paste the link into Open Network Stream.";
-    direct.dataset.native = "no";
     if (source.file) {
-      direct.href = source.url;
-      direct.download = filename() + "." + source.ext;
       $("#dm").href = intent(source, "idm.internet.download.manager");
       $("#dmPlus").href = intent(source, "idm.internet.download.manager.plus");
     } else {
@@ -306,29 +200,18 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     $("#dm").hidden = $("#dmPlus").hidden = !android;
     $("#downloadHelp").textContent = android
       ? "Choose your installed 1DM app. If it doesn’t open, copy the link, tap + in 1DM and paste it."
-      : "If the video opens in a tab, use Save video as. On Android you can send the file directly to 1DM.";
+      : "1DM runs on Android. Copy the link, then tap + in 1DM on your Android device.";
   }
 
-  watch.onclick = () => play(selected().url);
   for (const [button, id] of [
     [download, "downloads"],
     [player, "players"],
   ]) {
     button.onclick = () => {
-      video.pause();
       panel(activePanel === id ? null : id);
     };
   }
-  quality.onchange = () => {
-    const resume = !video.hidden && !video.paused;
-    const position = video.currentTime;
-    clearVideo();
-    selectSource();
-    if (resume) {
-      play(selected().url);
-      video.currentTime = position;
-    }
-  };
+  quality.onchange = selectSource;
   async function loadSources(action) {
     reset();
     const { signal } = (streamRequest = new AbortController());
@@ -357,7 +240,7 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
       if (action === "downloads") {
         if (selected().file) panel("downloads");
         else say("No downloadable video files are available for this title.");
-      } else if (action === "play") play(selected().url);
+      } else if (action === "players") panel("players");
     } catch {
       if (signal.aborted) return;
       say("No sources available. Try again or pick another episode.");
@@ -373,6 +256,7 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     controller?.abort();
     const { signal } = (controller = new AbortController());
     item = entry;
+    $("#trailerBtn").onclick = () => showTrailer(entry, details);
     reset();
     $("#cover").replaceChildren(art(item, true));
     $("#title").textContent = item.title;
@@ -429,4 +313,127 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     loadSources(action);
   }
   return show;
+}
+
+// The trailer viewer is independent of episode and full-length source selection.
+// Only the dedicated, validated trailer field can enter the local frame.
+function nativeTrailer(raw) {
+  try {
+    const url = new URL(raw);
+    if (
+      url.protocol === "https:" &&
+      url.hostname.endsWith(".aoneroom.com") &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      /\.mp4$/i.test(url.pathname)
+    )
+      return url.href;
+  } catch {
+    /* No native trailer. */
+  }
+  return null;
+}
+
+async function youtubeTrailer(item, signal) {
+  const kind = item.media_type === "series" ? "series" : "movie";
+  const title = item.title.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
+  if (!title || !item.year) return null;
+  const normalize = (str) =>
+    str.toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, "");
+  const metadata = async (path) => {
+    const response = await fetch(
+      "https://v3-cinemeta.strem.io/" + path + ".json",
+      { signal, credentials: "omit", referrerPolicy: "no-referrer" },
+    );
+    if (!response.ok) throw new Error("Trailer lookup failed");
+    return response.json();
+  };
+  const { metas } = await metadata(
+    "catalog/" + kind + "/top/search=" + encodeURIComponent(title),
+  );
+  const match = metas.find(
+    (candidate) =>
+      normalize(candidate.name) === normalize(title) &&
+      String(candidate.releaseInfo || candidate.year).slice(0, 4) ===
+        String(item.year) &&
+      /^tt[0-9]+$/.test(candidate.id),
+  );
+  if (!match) return null;
+  const { meta } = await metadata("meta/" + kind + "/" + match.id);
+  return meta.trailers?.find(
+    (t) => t.type === "Trailer" && /^[\w-]{11}$/.test(t.source),
+  )?.source;
+}
+
+export async function showTrailer(item, details) {
+  const modal = document.querySelector("#trailer");
+  const status = document.querySelector("#trailerStatus");
+  const screen = document.querySelector("#screen");
+  const controller = new AbortController();
+  const { signal } = controller;
+  const title = item.title + " · Trailer";
+  document.querySelector("#trailerTitle").textContent = title;
+  screen.replaceChildren();
+  status.textContent = "Looking for a trailer…";
+  modal.onclose = () => {
+    controller.abort();
+    screen.replaceChildren();
+    status.textContent = "";
+  };
+  modal.showModal();
+  function frame() {
+    const node = document.createElement("iframe");
+    node.title = title;
+    node.allow = "autoplay; fullscreen; picture-in-picture";
+    node.allowFullscreen = true;
+    return node;
+  }
+  async function fallback() {
+    if (signal.aborted) return;
+    screen.replaceChildren();
+    status.textContent = "Looking for a trailer…";
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const id = await youtubeTrailer(item, signal);
+      if (id && !signal.aborted) {
+        const node = frame();
+        node.referrerPolicy = "strict-origin-when-cross-origin";
+        node.src =
+          "https://www.youtube-nocookie.com/embed/" +
+          id +
+          "?playsinline=1&rel=0&autoplay=1";
+        screen.replaceChildren(node);
+        status.textContent = "";
+        return;
+      }
+    } catch {
+      /* Keep the title's other actions available. */
+    } finally {
+      clearTimeout(timer);
+    }
+    if (modal.open && modal.onclose === closeHandler)
+      status.textContent = "No matching trailer is available right now.";
+  }
+  const closeHandler = modal.onclose;
+  const info = await details(item, signal).catch(() => null);
+  if (signal.aborted) return;
+  const url = nativeTrailer(info?.trailer_url);
+  if (!url) return fallback();
+  const node = frame();
+  node.setAttribute("sandbox", "allow-same-origin");
+  node.srcdoc =
+    '<!doctype html><html><head><link rel="stylesheet" href="/app.css"></head><body class="preview"><video playsinline controls></video></body></html>';
+  node.onload = () => {
+    if (signal.aborted) return;
+    const clip = node.contentDocument?.querySelector("video");
+    if (!clip) return fallback();
+    clip.onerror = fallback;
+    clip.src = url;
+    clip.play().catch(() => {
+      /* The viewer can start it with the native controls. */
+    });
+  };
+  status.textContent = "";
+  screen.replaceChildren(node);
 }

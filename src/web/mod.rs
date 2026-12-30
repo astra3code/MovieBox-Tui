@@ -1,4 +1,5 @@
 //! HTTP entry point. The TUI, local player and sidecar never run in this mode.
+mod series;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -7,7 +8,7 @@ use axum::{
     routing::get,
 };
 use moviebox_tui::providers::{
-    CatalogItem, MediaDetails, Provider,
+    CatalogItem, MediaDetails, MediaType, Provider,
     moviebox::{adapt, client::MovieBoxClient},
 };
 use serde::{Deserialize, Serialize};
@@ -120,6 +121,7 @@ struct Search {
     #[serde(default)]
     q: String,
     page: Option<usize>,
+    kind: Option<MediaType>,
 }
 
 async fn catalog(State(app): State<App>, Query(search): Query<Search>) -> Api<Vec<CatalogItem>> {
@@ -127,6 +129,22 @@ async fn catalog(State(app): State<App>, Query(search): Query<Search>) -> Api<Ve
     let page = search.page.unwrap_or(1);
     if q.len() > 400 || !(1..=100).contains(&page) {
         return Err(StatusCode::BAD_REQUEST);
+    }
+    if search.kind == Some(MediaType::Series) {
+        if q.is_empty() {
+            return app.fetch(series::browse(&app.client, page)).await;
+        }
+        let Json(payload) = app
+            .fetch(app.client.post(
+                "/wefeed-mobile-bff/subject-api/search/v2",
+                &serde_json::json!({
+                    "keyword":q, "page":page, "perPage":15, "subjectType":2
+                }),
+            ))
+            .await?;
+        let mut shows = adapt::moviebox_search_json_to_catalog(&payload);
+        shows.retain(|item| item.media_type == MediaType::Series);
+        return Ok(Json(shows));
     }
     if q.is_empty() {
         let Json(data) = app.fetch(app.client.get_homepage("2", page)).await?;
@@ -159,7 +177,33 @@ impl Title {
     }
 }
 
-async fn details(State(app): State<App>, Query(title): Query<Title>) -> Api<MediaDetails> {
+#[derive(Serialize)]
+struct WebDetails {
+    #[serde(flatten)]
+    details: MediaDetails,
+    trailer_url: Option<String>,
+}
+
+// Only use the provider's published trailer field. Never fall back to a full video.
+fn trailer_url(subject: &serde_json::Value) -> Option<String> {
+    let raw = subject
+        .pointer("/trailer/videoAddress/url")
+        .or_else(|| subject.pointer("/trailer/url"))?
+        .as_str()?;
+    let url = url::Url::parse(raw).ok()?;
+    if url.scheme() != "https"
+        || !url.host_str()?.ends_with(".aoneroom.com")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.port().is_some()
+        || !url.path().to_ascii_lowercase().ends_with(".mp4")
+    {
+        return None;
+    }
+    Some(url.into())
+}
+
+async fn details(State(app): State<App>, Query(title): Query<Title>) -> Api<WebDetails> {
     title.validate()?;
     let Json(payload) = app.fetch(app.client.get_details(&title.id)).await?;
     let mut details = adapt::moviebox_details_json_to_media_details(&payload)
@@ -182,7 +226,10 @@ async fn details(State(app): State<App>, Query(title): Query<Title>) -> Api<Medi
             .map(String::from)
             .collect();
     }
-    Ok(Json(details))
+    Ok(Json(WebDetails {
+        details,
+        trailer_url: trailer_url(subject),
+    }))
 }
 
 #[derive(Serialize)]
@@ -270,6 +317,22 @@ mod tests {
             assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         }
         server.abort();
+    }
+
+    #[test]
+    fn trailers_cannot_be_full_sources_or_arbitrary_embeds() {
+        let url = "https://macdn.aoneroom.com/clip.mp4?x=1";
+        assert_eq!(
+            trailer_url(&serde_json::json!({"trailer":{"videoAddress":{"url":url}}})).as_deref(),
+            Some(url)
+        );
+        for value in [
+            serde_json::json!({"url":url}),
+            serde_json::json!({"trailer":{"url":"https://aoneroom.com.example.org/clip.mp4"}}),
+            serde_json::json!({"trailer":{"url":"javascript:alert(1)"}}),
+        ] {
+            assert!(trailer_url(&value).is_none());
+        }
     }
 
     #[test]

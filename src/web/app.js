@@ -1,4 +1,4 @@
-import { setupPlayer } from "./player.js";
+import { setupPlayer, showTrailer } from "./player.js";
 
 const $ = (selector) => document.querySelector(selector);
 function el(tag, className, text) {
@@ -258,7 +258,8 @@ async function showFeature(index) {
   $("#featured").classList.toggle("long", item.title.length > 20);
   facts($("#facts"), item);
   $("#blurb").textContent = "";
-  $("#watchNow").onclick = () => show(item, "play");
+  $("#openPlayer").onclick = () => show(item, "players");
+  $("#heroTrailer").onclick = () => showTrailer(item, details);
   $("#get").onclick = () => show(item, "downloads");
   syncSave($("#add"), item);
   try {
@@ -312,7 +313,7 @@ function card(item) {
   box.append(button, mark);
   return box;
 }
-function shelf(title, entries, route) {
+function shelf(title, entries, route, parent = library) {
   if (!entries.length) return;
   const section = el("section", "shelf"),
     top = el("div", "row"),
@@ -343,7 +344,7 @@ function shelf(title, entries, route) {
   top.append(el("h2", "", title), all, arrows);
   rail.append(...entries.slice(0, 14).map(card));
   section.append(top, rail);
-  library.append(section);
+  parent.append(section);
   rail.update = update;
 }
 const observer = new ResizeObserver((changes) =>
@@ -358,11 +359,9 @@ function render() {
     features();
     const movies = items.filter((item) => item.media_type === "movie");
     shelf("Trending movies", movies, "movie");
-    shelf(
-      "TV shows",
-      items.filter((item) => item.media_type === "series"),
-      "series",
-    );
+    const tvRow = el("div", "tvRow");
+    library.append(tvRow);
+    loadTvRow(tvRow, catalogRequest.signal);
     shelf(
       "From the archives",
       movies.filter(
@@ -393,8 +392,10 @@ function render() {
       const btn = el("button", "", name);
       btn.setAttribute("aria-pressed", String(filter === value));
       btn.onclick = () => {
+        const changedFeed = (filter === "series") !== (value === "series");
         filter = value;
-        render();
+        if (view === "search" && changedFeed) load();
+        else render();
       };
       filters.append(btn);
     }
@@ -420,6 +421,31 @@ function render() {
     view === "saved" || page >= 100 || !items.length || !canLoadMore;
 }
 const pageCache = new Map();
+async function catalogPage(term, number, series, signal) {
+  const kind = series ? "series" : "";
+  const cacheKey = JSON.stringify([kind, term, number]);
+  if (pageCache.has(cacheKey)) return pageCache.get(cacheKey);
+  const params = { q: term, page: number };
+  if (kind) params.kind = kind;
+  const data = await api("catalog", params, signal);
+  if (!signal.aborted) {
+    if (pageCache.size >= 20) pageCache.delete(pageCache.keys().next().value);
+    pageCache.set(cacheKey, data);
+  }
+  return data;
+}
+async function loadTvRow(row, signal) {
+  try {
+    const shows = await catalogPage("", 1, true, signal);
+    if (signal.aborted || !row.isConnected) return;
+    shelf("TV shows", shows, "series", row);
+  } catch {
+    if (signal.aborted || !row.isConnected) return;
+    const retry = el("button", "secondary", "Browse TV shows");
+    retry.onclick = () => navigate("series");
+    row.append(retry);
+  }
+}
 let canLoadMore = true;
 async function load(next = 1) {
   catalogRequest?.abort();
@@ -437,14 +463,8 @@ async function load(next = 1) {
   }
   statusLine.textContent = "Loading titles…";
   try {
-    const cacheKey = query + "|" + next;
-    let data = pageCache.get(cacheKey);
-    if (!data) {
-      data = await api("catalog", { q: query, page: next }, signal);
-      if (signal.aborted) return;
-      if (pageCache.size >= 20) pageCache.delete(pageCache.keys().next().value);
-      pageCache.set(cacheKey, data);
-    }
+    const data = await catalogPage(query, next, filter === "series", signal);
+    if (signal.aborted) return;
     const ids = new Set(items.map((item) => item.id.value));
     const added = data.filter(
       (item) => !ids.has(item.id.value) && ids.add(item.id.value),
@@ -463,8 +483,7 @@ async function load(next = 1) {
     if (signal.aborted) return;
     render();
     more.hidden = true;
-    statusLine.textContent =
-      "The catalog is unavailable. You can still open a video from your device.";
+    statusLine.textContent = "The catalog is temporarily unavailable.";
     const retry = el("button", "secondary", "Retry");
     retry.onclick = () => load(next);
     statusLine.append(retry);
