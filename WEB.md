@@ -30,9 +30,11 @@ even if the external catalog is temporarily unavailable.
 - Browse the featured carousel and genre information, search with the search
   button or the slash key, and choose a season, episode and source quality.
   The avatar switches between local profiles with separate watchlists.
-- TV shows use a separate feed for the TV tab and home row. If the first
-  provider page is sparse, the server also reads TV metadata from the
-  provider's public catalog. Search with the TV filter for a specific series.
+- TV shows have a separate feed for the TV tab and home row. The first
+  page combines 39 curated MovieBox listings from `src/web/featured-tv.json`
+  with live TV-filtered searches. Load more requests subsequent pages.
+  Episodes, qualities and app links always come from the live provider.
+  Search with the TV filter for a specific series.
 - Only trailers play inside the site. Tap the play icon on a featured title
   or **Trailer** in its details. This embeds a provider trailer in an isolated
   frame. If unavailable, the browser looks for a matching title, year and

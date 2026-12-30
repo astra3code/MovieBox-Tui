@@ -134,17 +134,7 @@ async fn catalog(State(app): State<App>, Query(search): Query<Search>) -> Api<Ve
         if q.is_empty() {
             return app.fetch(series::browse(&app.client, page)).await;
         }
-        let Json(payload) = app
-            .fetch(app.client.post(
-                "/wefeed-mobile-bff/subject-api/search/v2",
-                &serde_json::json!({
-                    "keyword":q, "page":page, "perPage":15, "subjectType":2
-                }),
-            ))
-            .await?;
-        let mut shows = adapt::moviebox_search_json_to_catalog(&payload);
-        shows.retain(|item| item.media_type == MediaType::Series);
-        return Ok(Json(shows));
+        return app.fetch(series::search(&app.client, q, page)).await;
     }
     if q.is_empty() {
         let Json(data) = app.fetch(app.client.get_homepage("2", page)).await?;
