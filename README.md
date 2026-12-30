@@ -4,6 +4,8 @@
 
 **Terminal interface to find, download, and stream movies, TV shows, and live TV using local media players.**
 
+[Browser mode and Render deployment](WEB.md)
+
 [English](README.md) | [বাংলা](README_BN.md) | [हिन्दी](README_HI.md) | [Español](README_ES.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/mesamirh/MovieBox-Tui/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/mesamirh/MovieBox-Tui/actions/workflows/ci.yml)

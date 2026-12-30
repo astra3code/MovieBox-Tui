@@ -1,3 +1,4 @@
+mod web;
 use moviebox_tui::tui::app::App;
 
 struct TerminalGuard;
@@ -479,6 +480,9 @@ fn run_doctor() {
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if web::requested(&args[1..], std::env::var("RENDER").as_deref().ok()) {
+        return web::serve().await;
+    }
     match parse_cli(&args) {
         Err(e) => {
             eprintln!("error: {e}\n\n{USAGE_HINT}\nTry 'moviebox-tui --help'.");
@@ -502,6 +506,7 @@ async fn main() -> std::io::Result<()> {
             println!("    update             Check for, download, and install the latest release");
             println!("    uninstall          Remove this binary [--purge] [--yes]\n");
             println!("OPTIONS:");
+            println!("    --web              Serve browser UI on PORT (default 10000)");
             println!("    -h, --help           Print help information");
             println!("    -v, -V, --version    Print version information");
             println!("        --doctor           Print diagnostics and exit\n");

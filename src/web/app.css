@@ -1,0 +1,404 @@
+:root {
+  --base: #101114;
+  --light: #f9f7f4;
+  --muted: #b4b5bf;
+  --accent: #ffb34a;
+  --border: #34353c;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  background: var(--base);
+  color: var(--light);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+button,
+select {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.91rem;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 15px;
+  min-height: 42px;
+  border-radius: 10px;
+}
+button:hover {
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+[hidden],
+.symbols,
+p:empty {
+  display: none;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.wrap {
+  width: min(90%, 1350px);
+  margin: auto;
+}
+header {
+  border-bottom: 1px solid #ffffff12;
+}
+.bar,
+nav,
+form,
+.toolbar,
+#filters,
+#options,
+.brand {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  gap: 5vw;
+  height: 80px;
+}
+.brand {
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: inherit;
+  text-decoration: none;
+}
+.brand svg {
+  width: 38px;
+  height: 38px;
+  stroke: none;
+  margin-right: 9px;
+}
+.brand span,
+.brand svg,
+h1 span {
+  color: var(--accent);
+}
+nav {
+  gap: 20px;
+  height: 100%;
+}
+nav button {
+  color: var(--muted);
+  height: 100%;
+  border-radius: 0;
+  padding: 1px 4px 0;
+  border-bottom: 3px solid transparent;
+}
+nav [aria-pressed="true"] {
+  color: white;
+  border-color: var(--accent);
+}
+.outline,
+select {
+  border: 1px solid var(--border);
+  background: #1c1d22;
+}
+#open {
+  margin-left: auto;
+}
+#hero {
+  margin: 30px 0 36px;
+  padding: clamp(40px, 5.6vw, 86px) 5%;
+  border-radius: 22px;
+  background:
+    linear-gradient(90deg, #171924 0%, #191a28db 30%, transparent 72%),
+    url(/horizon.svg) right center/cover;
+  box-shadow: inset 0 0 0 1px #ffffff0d;
+}
+h1 {
+  font-size: clamp(2rem, 4.2vw, 4rem);
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+form {
+  margin-top: 24px;
+  max-width: 480px;
+  padding: 7px 7px 7px 18px;
+  gap: 12px;
+  background: #101116ed;
+  color: var(--muted);
+  border: 1px solid #ffffff38;
+  border-radius: 14px;
+}
+form:focus-within {
+  border-color: var(--accent);
+}
+form input {
+  flex: 1;
+  outline: none !important;
+  color: white;
+}
+input::placeholder {
+  color: #b3b2ba;
+}
+form button,
+.primary {
+  background: var(--accent);
+  color: #1a130d;
+}
+form button {
+  width: 44px;
+}
+form button:hover,
+.primary:hover {
+  background: #ffd28b;
+  color: #111;
+}
+.toolbar {
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+h2 {
+  font-size: 1.55rem;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+#filters {
+  gap: 6px;
+}
+#filters button {
+  min-height: 36px;
+  border-radius: 30px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+#filters button:hover {
+  background: #22232b;
+}
+#filters [aria-pressed="true"] {
+  background: #ffb34a1c;
+  color: var(--accent);
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 28px 20px;
+}
+.card {
+  position: relative;
+  min-width: 0;
+}
+.poster {
+  display: block;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+  font-size: 1rem;
+}
+.art,
+.placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2/3;
+  overflow: hidden;
+  background: linear-gradient(145deg, #383440, #1e1e28);
+  border-radius: 13px;
+}
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s;
+}
+.art svg {
+  color: #95909c;
+  width: 35px;
+  height: 35px;
+}
+.poster:hover img {
+  transform: scale(1.045);
+}
+.poster strong {
+  display: block;
+  margin: 11px 0 3px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.poster small {
+  color: var(--muted);
+  font-weight: 450;
+  font-size: 0.84rem;
+}
+.mark,
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #0d0e14dc;
+  border: 1px solid #ffffff25;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.mark[aria-pressed="true"] svg {
+  fill: var(--accent);
+  color: var(--accent);
+}
+#status,
+#more {
+  margin: 26px auto;
+  text-align: center;
+  color: var(--muted);
+}
+#status button {
+  margin: 12px auto;
+  display: flex;
+}
+#more:not([hidden]) {
+  display: flex;
+  margin-bottom: 58px;
+}
+dialog {
+  position: relative;
+  padding: 34px;
+  border-radius: 20px;
+  max-width: min(92%, 760px);
+  border: 1px solid var(--border);
+  background: #191a20;
+  color: inherit;
+  width: 100%;
+}
+dialog::backdrop {
+  background: #030409d6;
+  backdrop-filter: blur(6px);
+}
+dialog h2 {
+  margin-right: 28px;
+}
+dialog p {
+  margin: 12px 0;
+  color: var(--muted);
+}
+#meta {
+  color: var(--accent);
+}
+#options {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+video {
+  display: block;
+  background: black;
+  width: 100%;
+  max-height: 52vh;
+  margin-top: 20px;
+}
+select {
+  max-width: 100%;
+}
+#quality {
+  margin-top: 10px;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  #grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  #grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  form {
+    max-width: 390px;
+  }
+}
+@media (max-width: 720px) {
+  #grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+  .bar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 6px;
+    padding-top: 12px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    height: 46px;
+  }
+  #hero {
+    margin: 18px 0 24px;
+    padding: 62px 5% 24px;
+    background-position: 73% center;
+  }
+  h1 {
+    text-shadow: 0 2px 10px #111;
+  }
+  form {
+    margin-top: 18px;
+    gap: 6px;
+    padding: 5px 5px 5px 12px;
+  }
+  dialog {
+    padding: 24px 18px;
+  }
+}
+@media (max-width: 520px) {
+  #grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #filters button {
+    padding: 0 12px;
+  }
+  .toolbar {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  form input {
+    font-size: 16px;
+  }
+  form input::placeholder {
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 1.25rem;
+  }
+  #open {
+    font-size: 0.83rem;
+    padding: 0 10px;
+  }
+}
