@@ -2,7 +2,7 @@
 mod series;
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{StatusCode, header},
     response::Html,
     routing::get,
@@ -40,6 +40,13 @@ pub async fn serve() -> std::io::Result<()> {
 fn routes() -> Router {
     Router::new()
         .route("/", get(async || Html(include_str!("index.html"))))
+        .route(
+            "/title/{id}",
+            get(async |Path(id): Path<String>| {
+                validate_id(&id)?;
+                Ok::<_, StatusCode>(Html(include_str!("index.html")))
+            }),
+        )
         .route(
             "/app.js",
             get(async || {
@@ -171,14 +178,17 @@ struct Title {
     episode: usize,
 }
 
+fn validate_id(id: &str) -> Result<(), StatusCode> {
+    if id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok(())
+}
+
 impl Title {
     fn validate(&self) -> Result<(), StatusCode> {
-        if self.id.is_empty()
-            || self.id.len() > 32
-            || !self.id.bytes().all(|b| b.is_ascii_digit())
-            || self.season > 10000
-            || self.episode > 100000
-        {
+        validate_id(&self.id)?;
+        if self.season > 10000 || self.episode > 100000 {
             return Err(StatusCode::BAD_REQUEST);
         }
         Ok(())
@@ -299,6 +309,7 @@ mod tests {
         for (path, expected) in [
             ("/healthz", "ok"),
             ("/", "<title>Playbox</title>"),
+            ("/title/123", "id=\"viewer\""),
             ("/playbox.svg", "<title>Playbox</title>"),
             ("/theme.js", "playbox-theme"),
             ("/app.js", "showFeature"),
@@ -315,6 +326,7 @@ mod tests {
             assert!(response.text().await.unwrap().contains(expected));
         }
         for path in [
+            "/title/invalid",
             "/api/catalog?page=0",
             "/api/details?id=x",
             "/api/streams?id=123&episode=100001",

@@ -31,8 +31,10 @@ def mock_api(route):
                                        for n in range(start,start+14)])
         return route.fulfill(json=[SERIES] if query.get("q") else [MOVIE, SERIES])
     if url.path == "/api/details":
+        if query["id"] == ["999"]:
+            return route.fulfill(status=502)
         if query["id"] == ["1"]:
-            return route.fulfill(json=dict(MOVIE, seasons=[], trailer_url="https://macdn.aoneroom.com/preview.mp4"))
+            return route.fulfill(json=dict(MOVIE, description="A sample synopsis.", seasons=[], trailer_url="https://macdn.aoneroom.com/preview.mp4"))
         return route.fulfill(json=dict(SERIES, seasons=[
             dict(number=1, episodes=[dict(number=1), dict(number=2)]),
             dict(number=2, episodes=[dict(number=3)]),
@@ -88,10 +90,14 @@ def check_appearance(browser):
     page.click("#rotation")
     page.clock.fast_forward(8000)
     assert page.inner_text("#featured") == "Sample series"
-    page.click("#thumbs button:first-child")
-    assert page.inner_text("#featured") == "Sample film"
+    # The last slide wraps to the first without a preview strip.
+    assert not page.locator("#thumbs, .thumb").count()
     page.click("#rotation")
+    page.clock.fast_forward(7100)
+    assert page.inner_text("#featured") == "Sample film"
     page.click("#profile")
+    assert page.is_disabled("#settings")
+    assert "Coming soon" in page.inner_text("#settings")
     page.clock.fast_forward(8000)
     assert page.inner_text("#featured") == "Sample film"
     page.click("#profiles .close")
@@ -100,6 +106,10 @@ def check_appearance(browser):
     page.emulate_media(reduced_motion="reduce")
     page.wait_for_selector('#rotation[aria-label="Resume slideshow"]')
     page.clock.fast_forward(8000)
+    assert page.inner_text("#featured") == "Sample series"
+    page.press("#featureLink", "ArrowRight")
+    assert page.inner_text("#featured") == "Sample film"
+    page.press("#featureLink", "ArrowLeft")
     assert page.inner_text("#featured") == "Sample series"
     page.close()
 
@@ -130,6 +140,24 @@ def exercise(browser, video, android):
     ids = page.locator("[id]").evaluate_all("nodes => nodes.map(node => node.id)")
     assert len(ids) == len(set(ids))
     assert page.locator("video,#watch,#file,#direct").count() == 0
+    assert page.locator("#hero").bounding_box()["y"] == 0
+    assert page.locator("header").bounding_box()["y"] == 0
+    assert page.locator("#hero").bounding_box()["height"] >= page.viewport_size["height"] - (70 if android else 0)
+    page.click("#featureLink")
+    page.wait_for_url(BASE + "/title/1")
+    page.wait_for_selector("#synopsis")
+    assert page.title() == "Sample film · Playbox"
+    assert page.inner_text("#synopsis") == "A sample synopsis."
+    assert page.is_hidden("#browse") and page.is_visible("main#viewer")
+    page.go_back()
+    page.wait_for_selector("#hero")
+    page.go_forward()
+    page.wait_for_selector("#quality")
+    assert page.inner_text("#title") == "Sample film"
+    page.reload()
+    page.wait_for_selector("#quality")
+    assert page.inner_text("#kind").lower() == "movie"
+    page.click("#back")
     page.wait_for_selector(".tvRow .poster")
     assert page.locator(".tvRow .poster").count() == 14
     page.click("[data-view=series]")
@@ -138,6 +166,16 @@ def exercise(browser, video, android):
     page.click("#more")
     page.wait_for_selector(".grid .card:nth-child(26)")
     assert page.locator(".grid .poster").count() == 26
+    card = page.locator(".grid .poster").nth(18)
+    card.evaluate("node => node.scrollIntoView({block:'center'})")
+    scroll = page.evaluate("scrollY")
+    assert scroll > 0
+    card.click()
+    page.wait_for_selector("#episode")
+    assert page.inner_text("#kind").lower() == "tv show"
+    page.click("#back")
+    page.wait_for_selector(".grid .card:nth-child(26)")
+    assert abs(page.evaluate("scrollY") - scroll) < 2
     page.click("[data-view=home]")
     page.click("#heroTrailer")
     check_preview(page)
@@ -146,7 +184,7 @@ def exercise(browser, video, android):
     page.click("#openPlayer")
     page.wait_for_selector("#players")
     assert page.locator("video,iframe").count() == 0
-    page.click("#viewer .close")
+    page.click("#back")
     page.click("#add")
     page.reload()
     page.click("[data-view=saved]")
@@ -189,7 +227,7 @@ def exercise(browser, video, android):
     assert not page.get_attribute("#dm", "href")
     page.select_option("#quality", index=0)
     assert page.locator("video,iframe").count() == 0
-    page.click("#viewer .close")
+    page.click("#back")
     page.click("[data-view=search]" if android else "#find")
     page.fill("#query", "movie & show")
     page.press("#query", "Enter")
@@ -207,10 +245,16 @@ def exercise(browser, video, android):
     assert page.get_attribute("#screen iframe","src").startswith("https://www.youtube-nocookie.com/embed/123456789ab?")
     page.click("#trailer .close")
     page.wait_for_selector("#screen iframe",state="detached")
-    page.click("#viewer .close")
+    page.click("#back")
     page.fill("#query", "error")
     page.press("#query", "Enter")
     page.wait_for_selector("#status button")
+    page.goto(BASE + "/title/999")
+    page.wait_for_selector("#retry")
+    assert page.is_disabled("#playerBtn")
+    assert page.is_hidden("#trailerBtn")
+    page.click("#back")
+    page.wait_for_selector("#hero")
     assert not errors, errors
     page.close()
 

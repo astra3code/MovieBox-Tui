@@ -72,7 +72,8 @@ function selectProfile(index) {
   store("moviebox-profile", index);
   updateProfile();
   $("#profiles").close();
-  render();
+  if (!viewer.hidden) player.syncProfile();
+  if (catalogRequest || view === "saved") render();
   notice("Watching as " + people[index]);
 }
 $("#profile").onclick = () => {
@@ -122,7 +123,7 @@ function syncSave(button, item, withText = false) {
     const list = lists[profile];
     if (active) list.delete(item.id.value);
     else list.set(item.id.value, item);
-    if (store(key(profile), [...list.values()]) && !$("#viewer").open)
+    if (store(key(profile), [...list.values()]))
       notice(active ? "Removed from my list" : "Added to my list");
     syncSave(button, item, withText);
     if (view === "saved") render();
@@ -148,7 +149,7 @@ function art(item, eager = false) {
   } else fallback();
   return node;
 }
-function facts(node, item) {
+function facts(node, item, showType = true) {
   const tokens = [];
   if (Number(item.imdb_rating) > 0) {
     const rating = el("span", "rating");
@@ -158,7 +159,8 @@ function facts(node, item) {
   const genres = item.genres?.slice(0, 2).join(", ");
   for (const value of [
     item.year,
-    genres || (item.media_type === "series" ? "TV show" : "Movie"),
+    genres ||
+      (showType && (item.media_type === "series" ? "TV show" : "Movie")),
     item.duration,
   ]) {
     if (value) tokens.push(el("span", "", value));
@@ -184,7 +186,7 @@ async function details(item, signal) {
   }
   return detailsCache.get(id);
 }
-const show = setupPlayer({ $, icon, art, facts, api, details, syncSave });
+const player = setupPlayer({ $, icon, art, facts, api, details, syncSave });
 for (const button of document.querySelectorAll("dialog .close"))
   button.onclick = () => button.closest("dialog").close();
 for (const dialog of document.querySelectorAll("dialog"))
@@ -200,6 +202,8 @@ for (const dialog of document.querySelectorAll("dialog"))
       dialog.close();
   };
 
+const viewer = $("#viewer"),
+  browse = $("#browse");
 const hero = $("#hero"),
   library = $("#library"),
   statusLine = $("#status"),
@@ -238,9 +242,10 @@ function scheduleRotation() {
     !inView ||
     document.hidden ||
     hero.hidden ||
+    browse.hidden ||
     lineup.length < 2 ||
     document.querySelector("dialog[open]") ||
-    hero.querySelector("button:focus-visible:not(#rotation)")
+    hero.querySelector(":focus-visible:not(#rotation)")
   )
     return;
   timer = setTimeout(() => showFeature(current + 1), 7000);
@@ -270,16 +275,14 @@ for (const dialog of document.querySelectorAll("dialog")) {
 }
 hero.addEventListener("focusin", scheduleRotation);
 hero.addEventListener("focusout", () => queueMicrotask(scheduleRotation));
-for (const group of [$(".actions"), $("#thumbs")]) {
-  group.addEventListener("pointerenter", (event) => {
-    hovering = event.pointerType === "mouse";
-    scheduleRotation();
-  });
-  group.addEventListener("pointerleave", () => {
-    hovering = false;
-    scheduleRotation();
-  });
-}
+$(".actions").addEventListener("pointerenter", (event) => {
+  hovering = event.pointerType === "mouse";
+  scheduleRotation();
+});
+$(".actions").addEventListener("pointerleave", () => {
+  hovering = false;
+  scheduleRotation();
+});
 
 function features() {
   const movies = items.filter(
@@ -288,29 +291,24 @@ function features() {
   const picks = curated
     .map((name) => movies.find((item) => item.title === name))
     .filter(Boolean);
-  lineup = [...new Set([...picks, ...movies, ...items])].slice(0, 6);
+  const illustrated = items.filter((item) => item.poster_url);
+  lineup =
+    illustrated.length > 1
+      ? [...new Set([...picks, ...movies, ...illustrated])]
+      : items;
   if (!lineup.length) return;
   hero.hidden = false;
-  $("#thumbs").replaceChildren(
-    ...lineup.map((item, i) => {
-      const thumb = el("button", "thumb");
-      label(thumb, "Feature " + item.title);
-      thumb.append(art(item, true));
-      thumb.onclick = () => showFeature(i);
-      return thumb;
-    }),
-  );
   $("#carousel").hidden = lineup.length === 1;
   showFeature(current % lineup.length, false);
 }
+const upcoming = new Image();
+upcoming.fetchPriority = "low";
 async function showFeature(index, animate = true) {
   const direction = index < current ? -1 : 1;
   featureRequest?.abort();
   const { signal } = (featureRequest = new AbortController());
   current = (index + lineup.length) % lineup.length;
   const item = lineup[current];
-  for (const [i, btn] of [...$("#thumbs").children].entries())
-    btn.setAttribute("aria-pressed", String(i === current));
   const image = art(item, true);
   const poster = image.querySelector("img");
   if (poster) poster.fetchPriority = "high";
@@ -319,24 +317,29 @@ async function showFeature(index, animate = true) {
   backdrop.replaceChildren(image);
   if (animate && !reduced.matches && previous) {
     backdrop.prepend(previous);
-    const slide = image.animate(
-      [
-        { transform: "translateX(" + direction * 12 + "%)", opacity: 0 },
-        { transform: "translateX(0)", opacity: 1 },
-      ],
-      { duration: 520, easing: "cubic-bezier(.22,.61,.36,1)" },
-    );
+    const timing = { duration: 650, easing: "cubic-bezier(.32,.72,0,1)" };
+    const shifted = (percent) => ({
+      transform: "translateX(" + direction * percent + "%)",
+    });
+    previous.getAnimations().forEach((animation) => animation.cancel());
+    previous.animate([shifted(0), shifted(-100)], timing);
+    const slide = image.animate([shifted(100), shifted(0)], timing);
     slide.onfinish = () => previous.remove();
-    $("#featured").animate(
+    $(".feature").animate(
       [
-        { opacity: 0, transform: "translateX(" + direction * 20 + "px)" },
+        { opacity: 0, transform: "translateY(16px)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: 360, easing: "ease-out" },
+      { duration: 460, easing: "ease-out" },
     );
   }
+  const next = lineup[(current + 1) % lineup.length];
+  if (lineup.length > 1 && /^https:\/\//i.test(next.poster_url))
+    upcoming.src = next.poster_url;
   scheduleRotation();
-  $("#featured").textContent = item.title;
+  const link = $("#featureLink");
+  link.textContent = item.title;
+  titleLink(link, item);
   $("#featured").classList.toggle("long", item.title.length > 20);
   facts($("#facts"), item);
   $("#blurb").textContent = "";
@@ -348,13 +351,26 @@ async function showFeature(index, animate = true) {
     const info = await details(item, signal);
     if (signal.aborted) return;
     facts($("#facts"), info);
-    $("#blurb").textContent = info.description;
+    $("#blurb").textContent = info.description || "";
   } catch {
     /* Keep the title and controls available if metadata is delayed. */
   }
 }
+$("#browseDown").onclick = () => {
+  $(".content").focus({ preventScroll: true });
+  $(".content").scrollIntoView({
+    behavior: reduced.matches ? "instant" : "smooth",
+  });
+};
 $(".prev").onclick = () => showFeature(current - 1);
 $(".next").onclick = () => showFeature(current + 1);
+hero.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || lineup.length < 2)
+    return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  showFeature(current + (event.key === "ArrowRight" ? 1 : -1));
+});
 let touch;
 hero.addEventListener(
   "touchstart",
@@ -391,7 +407,7 @@ hero.addEventListener("touchcancel", endTouch);
 
 function card(item) {
   const box = el("article", "card"),
-    button = el("button", "poster"),
+    button = el("a", "poster"),
     mark = el("button", "mark round");
   button.title = item.title;
   button.append(
@@ -405,7 +421,7 @@ function card(item) {
         .join("  ·  "),
     ),
   );
-  button.onclick = () => show(item);
+  titleLink(button, item);
   syncSave(mark, item);
   box.append(button, mark);
   return box;
@@ -588,10 +604,81 @@ async function load(next = 1) {
 }
 more.onclick = () => load(page + 1);
 
-function navigate(destination, term = "", remember = true) {
-  if (remember && (destination !== view || query !== term)) {
-    history.pushState({ destination, term }, "", location.pathname);
+// Preserve loaded pages and scroll positions while a title is open.
+history.scrollRestoration = "manual";
+const header = $("header");
+new IntersectionObserver(
+  ([entry]) => {
+    header.classList.toggle("compact", !viewer.hidden && !entry.isIntersecting);
+  },
+  { rootMargin: "-95px 0px 0px 0px" },
+).observe($("#cover"));
+let returnTo;
+function titlePath(entry) {
+  return "/title/" + encodeURIComponent(entry.id.value);
+}
+function titleLink(link, entry) {
+  link.href = titlePath(entry);
+  link.onclick = (event) => {
+    if (
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.button !== 0
+    )
+      return;
+    event.preventDefault();
+    show(entry);
+  };
+}
+function show(entry, action) {
+  history.replaceState({ destination: view, term: query }, "", "/");
+  history.pushState({ fromBrowse: true }, "", titlePath(entry));
+  enterTitle(entry, action);
+}
+function enterTitle(entry, action) {
+  if (!browse.hidden && (catalogRequest || view === "saved")) {
+    returnTo = { scroll: window.scrollY, focus: document.activeElement };
   }
+  featureRequest?.abort();
+  clearTimeout(timer);
+  touching = hovering = false;
+  browse.hidden = true;
+  viewer.hidden = false;
+  header.classList.remove("compact");
+  $(".brand").hidden = true;
+  $("#back").hidden = false;
+  document.body.classList.remove("home");
+  document.body.classList.add("detail");
+  window.scrollTo(0, 0);
+  player.show(entry, action);
+  $("#title").focus({ preventScroll: true });
+}
+function leaveTitle() {
+  if (viewer.hidden) return;
+  player.close();
+  viewer.hidden = true;
+  browse.hidden = false;
+  $("#back").hidden = true;
+  $(".brand").hidden = false;
+  document.title = "Playbox";
+  document.body.classList.remove("detail");
+  document.body.classList.toggle("home", view === "home");
+}
+$("#back").onclick = () => {
+  if (history.state?.fromBrowse) history.back();
+  else {
+    history.replaceState(null, "", "/");
+    navigate("home", "", false);
+  }
+};
+function navigate(destination, term = "", remember = true) {
+  if (remember && (!viewer.hidden || destination !== view || query !== term)) {
+    history.pushState({ destination, term }, "", "/");
+  }
+  returnTo = null;
+  leaveTitle();
   featureRequest?.abort();
   catalogRequest?.abort();
   view = destination;
@@ -637,13 +724,24 @@ document.addEventListener("keydown", (e) => {
     navigate("search");
   }
 });
-window.addEventListener("popstate", (event) => {
+function route() {
   for (const dialog of document.querySelectorAll("dialog[open]"))
     dialog.close();
-  navigate(event.state?.destination || "home", event.state?.term || "", false);
-});
-navigate(
-  history.state?.destination || "home",
-  history.state?.term || "",
-  false,
-);
+  const match = location.pathname.match(/^\/title\/(\d{1,32})$/);
+  if (match) {
+    enterTitle({ id: { value: match[1] } });
+    return;
+  }
+  const { destination = "home", term = "" } = history.state || {};
+  if (!viewer.hidden && returnTo && destination === view && term === query) {
+    leaveTitle();
+    returnTo.focus?.focus({ preventScroll: true });
+    window.scrollTo(0, returnTo.scroll);
+    returnTo = null;
+    if (!hero.hidden) showFeature(current, false);
+    if (!reduced.matches)
+      browse.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 240 });
+  } else navigate(destination, term, false);
+}
+window.addEventListener("popstate", route);
+route();

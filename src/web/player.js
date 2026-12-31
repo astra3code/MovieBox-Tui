@@ -72,7 +72,7 @@ function safeName(text) {
 }
 
 export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
-  const dialog = $("#viewer"),
+  const viewer = $("#viewer"),
     feedback = $("#feedback");
   const season = $("#season"),
     episode = $("#episode"),
@@ -109,7 +109,8 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     streamRequest?.abort();
     if (playlistUrl) URL.revokeObjectURL(playlistUrl);
     playlistUrl = null;
-    for (const a of dialog.querySelectorAll("a")) a.removeAttribute("href");
+    for (const a of viewer.querySelectorAll("#options a"))
+      a.removeAttribute("href");
     sources = [];
     manual.value = "";
     panel(null);
@@ -121,10 +122,14 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     syncControls();
     say("");
   }
-  dialog.onclose = () => {
+  function close() {
     controller?.abort();
     reset();
-  };
+    item = null;
+  }
+  function syncProfile() {
+    if (item?.title) syncSave($("#save"), item, true);
+  }
   async function copyLink() {
     const source = selected();
     if (!source) return;
@@ -252,36 +257,54 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     $("#retry").onclick = callback;
   }
   $("#refresh").onclick = () => loadSources(activePanel);
+  function describe(entry, info) {
+    // Store only catalog metadata in My list, never trailers or source URLs.
+    item = {
+      id: entry.id,
+      media_type:
+        entry.media_type === "series" || info?.seasons?.length
+          ? "series"
+          : info?.media_type || entry.media_type,
+      title: info?.title || entry.title,
+      year: info?.year || entry.year,
+      poster_url: info?.poster_url || entry.poster_url,
+    };
+    document.title = item.title ? item.title + " · Playbox" : "Playbox";
+    $("#title").textContent = item.title || "Loading…";
+    $("#kind").textContent =
+      item.media_type === "series" ? "TV show" : item.media_type ? "Movie" : "";
+    $("#cover").replaceChildren(art(item, true));
+    $("#synopsis").textContent = info?.description || "";
+    $("#credits").textContent = [
+      info?.director && "Directed by " + info.director,
+      info?.stars && "Starring " + info.stars,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (item.title) facts($("#meta"), info || item, false);
+    else $("#meta").replaceChildren();
+    $(".titleActions").hidden = !item.title;
+    $("#trailerBtn").onclick = () => showTrailer(item, details);
+    syncProfile();
+  }
   async function show(entry, action) {
     controller?.abort();
     const { signal } = (controller = new AbortController());
-    item = entry;
-    $("#trailerBtn").onclick = () => showTrailer(entry, details);
     reset();
-    $("#cover").replaceChildren(art(item, true));
-    $("#title").textContent = item.title;
-    facts($("#meta"), item);
-    $("#synopsis").textContent = "";
-    syncSave($("#save"), item, true);
+    describe(entry);
     season.parentElement.hidden = episode.parentElement.hidden = true;
     say("Loading details…");
-    if (!dialog.open) dialog.showModal();
-    dialog.scrollTop = 0;
-    let info;
-    try {
-      info = await details(item, signal);
-      if (signal.aborted) return;
-      facts($("#meta"), info);
-      $("#synopsis").textContent = info.description;
-    } catch {
-      if (signal.aborted) return;
+    const info = await details(entry, signal).catch(() => null);
+    if (signal.aborted) return;
+    if (!info?.title && !entry.title) {
+      $("#title").textContent = "Title unavailable";
+      say("We couldn’t load these details. Please try again.");
+      retry(() => show(entry, action));
+      return;
     }
+    if (info) describe(entry, info);
     const seasons = info?.seasons?.filter((s) => s.episodes.length) || [];
-    if (
-      item.media_type === "series" ||
-      info?.media_type === "series" ||
-      seasons.length
-    ) {
+    if (item.media_type === "series") {
       if (!seasons.length) {
         say("Episode details are currently unavailable.");
         retry(() => show(entry, action));
@@ -312,7 +335,7 @@ export function setupPlayer({ $, icon, art, facts, api, details, syncSave }) {
     }
     loadSources(action);
   }
-  return show;
+  return { show, close, syncProfile };
 }
 
 // The trailer viewer is independent of episode and full-length source selection.

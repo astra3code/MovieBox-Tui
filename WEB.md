@@ -30,12 +30,16 @@ even if the external catalog is temporarily unavailable.
 - Playbox starts with the device theme. Use the sun or moon in the header to
   switch themes. The choice is saved in this browser, as are existing profiles
   and watchlists from the previous web interface.
-- The spotlight advances every seven seconds while visible. Use the pause
-  control, swipe, or choose a thumbnail. Rotation starts paused when the
-  device requests reduced motion.
+- The full-screen spotlight loops every seven seconds while it is visible.
+  Swipe to change titles or use the desktop arrows. The pause control
+  also resumes rotation, which starts paused with reduced motion enabled.
+- Tap the featured artwork or a catalog poster to open a title page.
+  The /title/{id} address can be shared or opened directly. Back returns
+  to the catalog, keeping loaded items and scroll position during navigation.
 - Browse the featured carousel and genre information, search with the search
   button or the slash key, and choose a season, episode and source quality.
   The avatar switches between local profiles with separate watchlists.
+  User settings is a disabled placeholder for a future release.
 - TV shows have a separate feed for the TV tab and home row. The first
   page combines 39 curated MovieBox listings from `src/web/featured-tv.json`
   with live TV-filtered searches. Load more requests subsequent pages.

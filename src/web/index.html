@@ -28,6 +28,12 @@
   </head>
   <body>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="gear" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.25" />
+        <path
+          d="m9.3 4 .6-2h4.2l.6 2 2 1.2 2.2-.5 2.1 3.6-1.5 1.7v4l1.5 1.7-2.1 3.6-2.2-.5-2 1.2-.6 2H9.9l-.6-2-2-1.2-2.2.5L3 15.7 4.5 14v-4L3 8.3l2.1-3.6 2.2.5Z"
+        />
+      </symbol>
       <symbol id="sun" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="4" />
         <path
@@ -117,7 +123,10 @@
       </symbol>
     </svg>
     <header>
-      <a href="#" class="brand" aria-label="Playbox home"
+      <button id="back" hidden>
+        <svg><use href="#next" /></svg>Back
+      </button>
+      <a href="/" class="brand" aria-label="Playbox home"
         ><img src="/playbox.svg" width="40" height="40" alt="" />Playbox</a
       >
       <nav aria-label="Main">
@@ -151,7 +160,7 @@
         </button>
       </div>
     </header>
-    <main>
+    <main id="browse">
       <section
         id="hero"
         aria-label="Featured titles"
@@ -161,7 +170,7 @@
         <div id="backdrop" aria-hidden="true"></div>
         <div class="feature">
           <div class="eyebrow"><i></i> Spotlight</div>
-          <h1 id="featured" aria-live="off"></h1>
+          <h1 id="featured" aria-live="off"><a id="featureLink"></a></h1>
           <div id="facts" class="meta"></div>
           <p id="blurb"></p>
           <div class="actions">
@@ -191,7 +200,7 @@
           <button class="round prev" aria-label="Previous feature">
             <svg><use href="#next" /></svg>
           </button>
-          <div id="thumbs"></div>
+
           <button class="round next" aria-label="Next feature">
             <svg><use href="#next" /></svg>
           </button>
@@ -199,8 +208,11 @@
             <svg><use href="#pause" /></svg>
           </button>
         </div>
+        <button id="browseDown" aria-label="Browse titles">
+          <svg><use href="#next" /></svg>
+        </button>
       </section>
-      <div class="content">
+      <div class="content" tabindex="-1">
         <form id="searchForm" role="search" hidden>
           <svg><use href="#search" /></svg>
           <input
@@ -218,26 +230,20 @@
         <button class="secondary" id="more" hidden>Load more</button>
       </div>
     </main>
-    <dialog id="viewer" aria-labelledby="title">
-      <button class="close round" aria-label="Close">
-        <svg><use href="#close" /></svg>
-      </button>
-
-      <div class="body">
-        <div class="details">
-          <div id="cover"></div>
-          <div class="description">
-            <h2 id="title"></h2>
-            <div id="meta" class="meta"></div>
-            <p id="synopsis"></p>
-            <div class="titleActions">
-              <button id="trailerBtn">
-                <svg><use href="#play" /></svg>Trailer
-              </button>
-              <button id="save"></button>
-            </div>
-          </div>
+    <main id="viewer" aria-labelledby="title" hidden>
+      <div id="cover" aria-hidden="true"></div>
+      <div class="description">
+        <p id="kind"></p>
+        <h1 id="title" tabindex="-1"></h1>
+        <div id="meta" class="meta"></div>
+        <div class="titleActions">
+          <button id="trailerBtn" class="secondary">
+            <svg><use href="#play" /></svg>Trailer
+          </button>
+          <button id="save" class="secondary"></button>
         </div>
+        <p id="synopsis"></p>
+        <p id="credits"></p>
         <div id="options">
           <div id="selectors">
             <label hidden>Season<select id="season"></select></label>
@@ -289,7 +295,7 @@
         <p id="feedback" role="status"></p>
         <button class="secondary" id="retry" hidden>Try again</button>
       </div>
-    </dialog>
+    </main>
     <dialog id="trailer" aria-labelledby="trailerTitle">
       <button class="close round" aria-label="Close trailer">
         <svg><use href="#close" /></svg>
@@ -313,6 +319,9 @@
         /><button class="primary">Add</button>
       </form>
       <p>Profiles and watchlists stay on this device.</p>
+      <button id="settings" disabled>
+        <svg><use href="#gear" /></svg>User settings <span>Coming soon</span>
+      </button>
     </dialog>
     <div id="toast" role="status" hidden></div>
   </body>
