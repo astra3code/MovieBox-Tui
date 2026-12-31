@@ -124,6 +124,65 @@ svg {
   height: 0;
   overflow: hidden;
 }
+
+/* The intro expires even if the catalog or app script is slow. */
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg);
+  font:
+    720 clamp(2.3rem, 9vw, 3.25rem)/1 Outfit,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.055em;
+  transform: none;
+  visibility: hidden;
+  animation: splashExit 300ms ease-in-out 1s backwards;
+}
+#splash img {
+  width: clamp(64px, 24vmin, 112px);
+  height: auto;
+}
+@keyframes splashExit {
+  from {
+    visibility: visible;
+    opacity: 1;
+  }
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #splash img {
+    animation: splashLogo 570ms cubic-bezier(0.22, 1.4, 0.42, 1) backwards;
+  }
+  #splash span {
+    animation: splashName 420ms ease-out 130ms backwards;
+  }
+  @keyframes splashLogo {
+    from {
+      transform: scale(0.72) rotate(-12deg);
+      opacity: 0;
+    }
+  }
+  @keyframes splashName {
+    from {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash {
+    animation-duration: 1ms;
+    animation-delay: 550ms;
+  }
+}
+
 [hidden],
 p:empty:not(#blurb) {
   display: none !important;

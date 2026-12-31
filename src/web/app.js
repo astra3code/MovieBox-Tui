@@ -1,6 +1,13 @@
 import { setupPlayer, showTrailer } from "./player.js";
 
 const $ = (selector) => document.querySelector(selector);
+const splash = $("#splash");
+splash.onclick = () => splash.remove();
+document.addEventListener("keydown", () => splash.remove(), { once: true });
+splash.onanimationend = (event) => {
+  if (event.target === splash) splash.remove();
+};
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;

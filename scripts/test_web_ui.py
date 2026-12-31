@@ -58,6 +58,41 @@ def check_preview(page):
     raise AssertionError(page.inner_text("#feedback"))
 
 
+def check_splash(browser):
+    page = browser.new_page(viewport=dict(width=390, height=844), has_touch=True,
+                            color_scheme="light", reduced_motion="no-preference")
+    page.set_default_timeout(5000)
+    page.add_init_script("localStorage.setItem('playbox-theme', 'dark')")
+    # The intro must finish while the first catalog request is still pending.
+    pending = []
+    page.route("**/api/**", mock_api)
+    page.route("**/api/catalog?*", lambda route: pending.append(route))
+    page.goto(BASE, wait_until="domcontentloaded")
+    splash = page.locator("#splash")
+    splash.wait_for()
+    assert splash.bounding_box() == dict(x=0, y=0, width=390, height=844)
+    assert splash.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(16, 16, 16)"
+    splash.wait_for(state="hidden")
+    assert page.is_hidden("#hero")
+    page.unroute("**/api/catalog?*")
+    mock_api(pending[0])
+    page.click("#featureLink")
+    page.wait_for_selector("#viewer")
+    assert not splash.count()
+    page.click("#back")
+    page.wait_for_selector("#hero")
+    assert not splash.count()
+    page.reload(wait_until="domcontentloaded")
+    splash.tap()
+    assert not splash.count()
+    page.emulate_media(reduced_motion="reduce")
+    page.reload(wait_until="domcontentloaded")
+    assert page.locator("#splash img").evaluate("img => !img.getAnimations().length")
+    page.keyboard.press("Escape")
+    assert not splash.count()
+    page.close()
+
+
 def check_appearance(browser):
     page = browser.new_page(viewport=dict(width=390, height=844), color_scheme="dark",
                             reduced_motion="no-preference", has_touch=True, is_mobile=True)
@@ -266,6 +301,8 @@ if __name__ == "__main__":
                         "testsrc=size=320x180:rate=12", "-t", "3", "-c:v", "libvpx",
                         "-pix_fmt", "yuv420p", str(sample)], check=True)
         browser = p.chromium.launch(executable_path=shutil.which("chromium"))
+        check_splash(browser)
+        print("PASS launch screen and skip controls")
         check_appearance(browser)
         print("PASS Playbox themes and slideshow")
         for mobile in [False, True]:

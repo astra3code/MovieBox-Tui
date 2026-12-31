@@ -27,6 +27,9 @@ even if the external catalog is temporarily unavailable.
 
 ## What works in a browser
 
+- Opening or reloading Playbox shows a short, theme-matched intro. Tap it
+  or press a key to skip. With reduced motion, the logo stays still.
+  Navigating within the app does not replay the intro.
 - Playbox starts with the device theme. Use the sun or moon in the header to
   switch themes. The choice is saved in this browser, as are existing profiles
   and watchlists from the previous web interface.

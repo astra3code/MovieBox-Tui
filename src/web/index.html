@@ -15,6 +15,7 @@
     />
     <title>Playbox</title>
     <link rel="icon" type="image/svg+xml" href="/playbox.svg" />
+    <link rel="preload" href="/playbox.svg" as="image" />
     <script src="/theme.js"></script>
     <link
       rel="preload"
@@ -27,6 +28,10 @@
     <script type="module" src="/app.js"></script>
   </head>
   <body>
+    <button id="splash" type="button" aria-label="Skip Playbox intro">
+      <img src="/playbox.svg" width="96" height="96" alt="" />
+      <span>Playbox</span>
+    </button>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="gear" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="3.25" />
