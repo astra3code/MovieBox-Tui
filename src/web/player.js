@@ -67,7 +67,7 @@ function safeName(text) {
     text
       .replace(/[^\p{Letter}\p{Number} ._-]/gu, "_")
       .trim()
-      .slice(0, 120) || "MovieBox"
+      .slice(0, 120) || "Playbox"
   );
 }
 

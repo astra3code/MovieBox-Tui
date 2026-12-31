@@ -1,4 +1,4 @@
-# MovieBox browser mode
+# Playbox browser mode
 
 With Rust 1.90+ installed, run `cargo run --locked -- --web` and open
 http://localhost:10000. The server listens on all interfaces. Set PORT to
@@ -21,12 +21,18 @@ server before any terminal setup. You can also set these explicit options:
 | Health check path | `/healthz` |
 
 The static files are compiled into the binary. No Node server or persistent
-disk is required. Check the deploy log for “MovieBox web listening on
+disk is required. Check the deploy log for “Playbox web listening on
 0.0.0.0” and the assigned port. GET /healthz returns 200 with body "ok"
 even if the external catalog is temporarily unavailable.
 
 ## What works in a browser
 
+- Playbox starts with the device theme. Use the sun or moon in the header to
+  switch themes. The choice is saved in this browser, as are existing profiles
+  and watchlists from the previous web interface.
+- The spotlight advances every seven seconds while visible. Use the pause
+  control, swipe, or choose a thumbnail. Rotation starts paused when the
+  device requests reduced motion.
 - Browse the featured carousel and genre information, search with the search
   button or the slash key, and choose a season, episode and source quality.
   The avatar switches between local profiles with separate watchlists.

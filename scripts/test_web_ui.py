@@ -56,10 +56,58 @@ def check_preview(page):
     raise AssertionError(page.inner_text("#feedback"))
 
 
+def check_appearance(browser):
+    page = browser.new_page(viewport=dict(width=390, height=844), color_scheme="dark",
+                            reduced_motion="no-preference", has_touch=True, is_mobile=True)
+    page.set_default_timeout(5000)
+    page.route("**/api/**", mock_api)
+    page.clock.install()
+    page.goto(BASE)
+    page.wait_for_selector("#featured")
+    assert page.title() == "Playbox"
+    assert page.locator(".brand img").evaluate("img => img.naturalWidth > 0")
+    assert page.is_visible("#theme .sun") and not page.is_visible("#theme .moon")
+    page.emulate_media(color_scheme="light")
+    page.wait_for_selector("#theme .moon")
+    page.click("#theme")
+    page.click("#add")
+    page.reload()
+    page.wait_for_selector("#featured")
+    assert page.get_attribute("html", "data-theme") == "dark"
+    assert page.get_attribute("#add", "aria-pressed") == "true"
+    assert page.get_attribute("#theme", "aria-label") == "Switch to light mode"
+    page.click("#theme")
+    assert page.get_attribute("html", "data-theme") == "light"
+    assert page.get_attribute("#rotation", "aria-label") == "Pause slideshow"
+
+    # Let IntersectionObserver report that the spotlight is on screen.
+    page.wait_for_timeout(200)
+    assert page.inner_text("#featured") == "Sample film"
+    page.clock.fast_forward(7100)
+    assert page.inner_text("#featured") == "Sample series"
+    page.click("#rotation")
+    page.clock.fast_forward(8000)
+    assert page.inner_text("#featured") == "Sample series"
+    page.click("#thumbs button:first-child")
+    assert page.inner_text("#featured") == "Sample film"
+    page.click("#rotation")
+    page.click("#profile")
+    page.clock.fast_forward(8000)
+    assert page.inner_text("#featured") == "Sample film"
+    page.click("#profiles .close")
+    page.clock.fast_forward(7100)
+    assert page.inner_text("#featured") == "Sample series"
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_selector('#rotation[aria-label="Resume slideshow"]')
+    page.clock.fast_forward(8000)
+    assert page.inner_text("#featured") == "Sample series"
+    page.close()
+
+
 def exercise(browser, video, android):
     device = dict(is_mobile=True, has_touch=True, user_agent="Mozilla/5.0 (Linux; Android 13) Chrome/131.0 Mobile") if android else {}
     page = browser.new_page(viewport=dict(width=375, height=780) if android else
-                            dict(width=1366, height=850), **device)
+                            dict(width=1366, height=850), reduced_motion="reduce", **device)
     page.set_default_timeout(7000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -174,6 +222,8 @@ if __name__ == "__main__":
                         "testsrc=size=320x180:rate=12", "-t", "3", "-c:v", "libvpx",
                         "-pix_fmt", "yuv420p", str(sample)], check=True)
         browser = p.chromium.launch(executable_path=shutil.which("chromium"))
+        check_appearance(browser)
+        print("PASS Playbox themes and slideshow")
         for mobile in [False, True]:
             exercise(browser, sample, mobile)
             print("PASS", "Android browser emulation" if mobile else "desktop")

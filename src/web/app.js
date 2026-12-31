@@ -60,7 +60,7 @@ const lists = people.map(
 const has = (item) => lists[profile].has(item.id.value);
 function avatar(index) {
   const face = icon("avatar");
-  face.classList.add("face" + (index % 5));
+  face.classList.add("face" + (index % 6));
   return face;
 }
 function updateProfile() {
@@ -221,6 +221,66 @@ const curated = [
   "Omega",
   "Street Fighter",
 ];
+const rotation = $("#rotation");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let paused = reduced.matches,
+  inView = false,
+  touching = false,
+  hovering = false,
+  timer;
+
+function scheduleRotation() {
+  clearTimeout(timer);
+  if (
+    paused ||
+    touching ||
+    hovering ||
+    !inView ||
+    document.hidden ||
+    hero.hidden ||
+    lineup.length < 2 ||
+    document.querySelector("dialog[open]") ||
+    hero.querySelector("button:focus-visible:not(#rotation)")
+  )
+    return;
+  timer = setTimeout(() => showFeature(current + 1), 7000);
+}
+
+function setPaused(value) {
+  paused = value;
+  label(rotation, paused ? "Resume slideshow" : "Pause slideshow");
+  rotation.replaceChildren(icon(paused ? "play" : "pause"));
+  $("#featured").setAttribute("aria-live", paused ? "polite" : "off");
+  scheduleRotation();
+}
+setPaused(paused);
+rotation.onclick = () => setPaused(!paused);
+reduced.addEventListener("change", () => setPaused(reduced.matches));
+new IntersectionObserver(
+  ([entry]) => {
+    inView = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+    scheduleRotation();
+  },
+  { threshold: 0.25 },
+).observe(hero);
+document.addEventListener("visibilitychange", scheduleRotation);
+const dialogs = new MutationObserver(scheduleRotation);
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialogs.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+}
+hero.addEventListener("focusin", scheduleRotation);
+hero.addEventListener("focusout", () => queueMicrotask(scheduleRotation));
+for (const group of [$(".actions"), $("#thumbs")]) {
+  group.addEventListener("pointerenter", (event) => {
+    hovering = event.pointerType === "mouse";
+    scheduleRotation();
+  });
+  group.addEventListener("pointerleave", () => {
+    hovering = false;
+    scheduleRotation();
+  });
+}
+
 function features() {
   const movies = items.filter(
     (item) => item.media_type === "movie" && item.poster_url,
@@ -241,9 +301,10 @@ function features() {
     }),
   );
   $("#carousel").hidden = lineup.length === 1;
-  showFeature(current % lineup.length);
+  showFeature(current % lineup.length, false);
 }
-async function showFeature(index) {
+async function showFeature(index, animate = true) {
+  const direction = index < current ? -1 : 1;
   featureRequest?.abort();
   const { signal } = (featureRequest = new AbortController());
   current = (index + lineup.length) % lineup.length;
@@ -253,7 +314,28 @@ async function showFeature(index) {
   const image = art(item, true);
   const poster = image.querySelector("img");
   if (poster) poster.fetchPriority = "high";
-  $("#backdrop").replaceChildren(art(item, true), image);
+  const backdrop = $("#backdrop");
+  const previous = backdrop.lastElementChild;
+  backdrop.replaceChildren(image);
+  if (animate && !reduced.matches && previous) {
+    backdrop.prepend(previous);
+    const slide = image.animate(
+      [
+        { transform: "translateX(" + direction * 12 + "%)", opacity: 0 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
+      { duration: 520, easing: "cubic-bezier(.22,.61,.36,1)" },
+    );
+    slide.onfinish = () => previous.remove();
+    $("#featured").animate(
+      [
+        { opacity: 0, transform: "translateX(" + direction * 20 + "px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 360, easing: "ease-out" },
+    );
+  }
+  scheduleRotation();
   $("#featured").textContent = item.title;
   $("#featured").classList.toggle("long", item.title.length > 20);
   facts($("#facts"), item);
@@ -274,23 +356,38 @@ async function showFeature(index) {
 $(".prev").onclick = () => showFeature(current - 1);
 $(".next").onclick = () => showFeature(current + 1);
 let touch;
-hero.addEventListener("touchstart", (event) => (touch = event.touches[0]), {
-  passive: true,
-});
+hero.addEventListener(
+  "touchstart",
+  (event) => {
+    touch = event.touches[0];
+    touching = true;
+    scheduleRotation();
+  },
+  {
+    passive: true,
+  },
+);
 hero.addEventListener(
   "touchend",
   (event) => {
-    if (!touch || !lineup.length) return;
+    if (!touch || !lineup.length) return endTouch();
     const delta = event.changedTouches[0].clientX - touch.clientX;
     if (
       Math.abs(delta) > 55 &&
       Math.abs(event.changedTouches[0].clientY - touch.clientY) < 45
     )
       showFeature(current + (delta < 0 ? 1 : -1));
-    touch = null;
+    endTouch();
   },
   { passive: true },
 );
+
+function endTouch() {
+  touch = null;
+  touching = false;
+  scheduleRotation();
+}
+hero.addEventListener("touchcancel", endTouch);
 
 function card(item) {
   const box = el("article", "card"),
@@ -329,7 +426,7 @@ function shelf(title, entries, route, parent = library) {
     btn.onclick = () =>
       rail.scrollBy({
         left: direction * rail.clientWidth * 0.82,
-        behavior: "smooth",
+        behavior: reduced.matches ? "instant" : "smooth",
       });
     arrows.append(btn);
   }
@@ -503,6 +600,8 @@ function navigate(destination, term = "", remember = true) {
   for (const btn of document.querySelectorAll("nav button"))
     btn.setAttribute("aria-pressed", String(btn.dataset.view === view));
   hero.hidden = true;
+  hovering = touching = false;
+  clearTimeout(timer);
   document.body.classList.toggle("home", view === "home");
   $("#searchForm").hidden = view !== "search";
   $("#query").value = term;

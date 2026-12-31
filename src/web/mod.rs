@@ -33,7 +33,7 @@ pub async fn serve() -> std::io::Result<()> {
         .filter(|&p| p > 0)
         .ok_or_else(|| std::io::Error::other("PORT must be in 1..=65535"))?;
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, port)).await?;
-    println!("MovieBox web listening on {}", listener.local_addr()?);
+    println!("Playbox web listening on {}", listener.local_addr()?);
     axum::serve(listener, routes()).await
 }
 
@@ -86,6 +86,24 @@ fn routes() -> Router {
                 (
                     [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
                     include_str!("player.js"),
+                )
+            }),
+        )
+        .route(
+            "/playbox.svg",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "image/svg+xml")],
+                    include_str!("playbox.svg"),
+                )
+            }),
+        )
+        .route(
+            "/theme.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("theme.js"),
                 )
             }),
         )
@@ -280,7 +298,9 @@ mod tests {
             .unwrap();
         for (path, expected) in [
             ("/healthz", "ok"),
-            ("/", "<title>MovieBox</title>"),
+            ("/", "<title>Playbox</title>"),
+            ("/playbox.svg", "<title>Playbox</title>"),
+            ("/theme.js", "playbox-theme"),
             ("/app.js", "showFeature"),
             ("/player.js", "intent://"),
             ("/app.css", "#hero"),
