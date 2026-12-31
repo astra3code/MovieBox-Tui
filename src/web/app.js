@@ -252,7 +252,7 @@ function scheduleRotation() {
     browse.hidden ||
     lineup.length < 2 ||
     document.querySelector("dialog[open]") ||
-    hero.querySelector(":focus-visible:not(#rotation)")
+    hero.querySelector(":focus-visible")
   )
     return;
   timer = setTimeout(() => showFeature(current + 1), 7000);
@@ -260,8 +260,7 @@ function scheduleRotation() {
 
 function setPaused(value) {
   paused = value;
-  label(rotation, paused ? "Resume slideshow" : "Pause slideshow");
-  rotation.replaceChildren(icon(paused ? "play" : "pause"));
+  rotation.textContent = paused ? "Resume slideshow" : "Pause slideshow";
   $("#featured").setAttribute("aria-live", paused ? "polite" : "off");
   scheduleRotation();
 }
@@ -305,7 +304,7 @@ function features() {
       : items;
   if (!lineup.length) return;
   hero.hidden = false;
-  $("#carousel").hidden = lineup.length === 1;
+  $("#carousel").hidden = rotation.hidden = lineup.length === 1;
   showFeature(current % lineup.length, false);
 }
 const upcoming = new Image();
@@ -363,12 +362,6 @@ async function showFeature(index, animate = true) {
     /* Keep the title and controls available if metadata is delayed. */
   }
 }
-$("#browseDown").onclick = () => {
-  $(".content").focus({ preventScroll: true });
-  $(".content").scrollIntoView({
-    behavior: reduced.matches ? "instant" : "smooth",
-  });
-};
 $(".prev").onclick = () => showFeature(current - 1);
 $(".next").onclick = () => showFeature(current + 1);
 hero.addEventListener("keydown", (event) => {

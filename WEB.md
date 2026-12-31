@@ -34,8 +34,8 @@ even if the external catalog is temporarily unavailable.
   switch themes. The choice is saved in this browser, as are existing profiles
   and watchlists from the previous web interface.
 - The full-screen spotlight loops every seven seconds while it is visible.
-  Swipe to change titles or use the desktop arrows. The pause control
-  also resumes rotation, which starts paused with reduced motion enabled.
+  Swipe to change titles or use the desktop arrows. Open the avatar menu
+  to pause or resume the slideshow. It starts paused with reduced motion enabled.
 - Tap the featured artwork or a catalog poster to open a title page.
   The /title/{id} address can be shared or opened directly. Back returns
   to the catalog, keeping loaded items and scroll position during navigation.

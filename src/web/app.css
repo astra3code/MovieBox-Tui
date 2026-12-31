@@ -356,7 +356,8 @@ kbd {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 108px var(--pad) max(120px, 14svh);
+  --hero-bottom: clamp(40px, 6svh, 72px);
+  padding: 108px var(--pad) var(--hero-bottom);
   overflow: hidden;
   touch-action: pan-y;
 }
@@ -430,20 +431,6 @@ kbd {
 #featureLink:active {
   transform: none;
 }
-#browseDown {
-  position: absolute;
-  bottom: 30px;
-  left: calc(50% - 22px);
-  width: 44px;
-  height: 44px;
-  color: var(--text);
-}
-#browseDown svg {
-  transform: rotate(90deg);
-  width: 28px;
-  height: 28px;
-}
-.content:focus,
 #title:focus {
   outline: none;
 }
@@ -545,7 +532,7 @@ kbd {
   position: absolute;
   gap: 9px;
   right: var(--pad);
-  bottom: 30px;
+  bottom: calc(var(--hero-bottom) + 7px);
 }
 #carousel .round,
 .arrows .round {
@@ -555,9 +542,6 @@ kbd {
 #carousel .round svg,
 .arrows svg {
   width: 17px;
-}
-#carousel #rotation {
-  order: -1;
 }
 .prev svg,
 #back svg,
@@ -1171,17 +1155,17 @@ body.preview {
 
   #hero {
     min-height: calc(100svh - 61px - max(8px, env(safe-area-inset-bottom)));
-    padding: 128px var(--pad) 90px;
+    padding: 128px var(--pad) 24px;
   }
   #backdrop::after {
     background:
       linear-gradient(180deg, #000a, transparent 23%),
       linear-gradient(
         0deg,
-        var(--bg) 98px,
-        rgb(var(--rgb) / 0.95) 130px,
-        rgb(var(--rgb) / 0.76) 226px,
-        transparent max(395px, 55%)
+        var(--bg) 38px,
+        rgb(var(--rgb) / 0.95) 76px,
+        rgb(var(--rgb) / 0.78) 175px,
+        transparent max(340px, 50%)
       );
   }
   .feature {
@@ -1241,23 +1225,7 @@ body.preview {
     width: 21px;
   }
   #carousel {
-    bottom: 17px;
-  }
-  #carousel .prev,
-  #carousel .next {
     display: none;
-  }
-  #browseDown {
-    bottom: 15px;
-  }
-  #carousel #rotation {
-    width: 42px;
-    height: 42px;
-    border: 0;
-    background: none;
-  }
-  #carousel #rotation svg {
-    width: 16px;
   }
   .content {
     padding: 16px var(--pad) calc(98px + env(safe-area-inset-bottom));
@@ -1434,6 +1402,10 @@ body.preview {
   #profiles {
     padding: 46px 18px 25px;
   }
+}
+#rotation {
+  margin-top: 20px;
+  width: 100%;
 }
 #settings {
   margin-top: 24px;

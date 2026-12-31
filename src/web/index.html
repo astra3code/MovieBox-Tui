@@ -48,9 +48,6 @@
       <symbol id="moon" viewBox="0 0 24 24">
         <path d="M21 13a9.5 9.5 0 0 1-10-10A9.5 9.5 0 1 0 21 13Z" />
       </symbol>
-      <symbol id="pause" viewBox="0 0 24 24">
-        <path stroke-width="4" d="M8 5v14M16 5v14" />
-      </symbol>
       <symbol id="heart" viewBox="0 0 24 24">
         <path d="M6 21V5q0-2 2-2h8q2 0 2 2v16l-6-4z" />
       </symbol>
@@ -209,15 +206,9 @@
           <button class="round next" aria-label="Next feature">
             <svg><use href="#next" /></svg>
           </button>
-          <button class="round" id="rotation" aria-label="Pause slideshow">
-            <svg><use href="#pause" /></svg>
-          </button>
         </div>
-        <button id="browseDown" aria-label="Browse titles">
-          <svg><use href="#next" /></svg>
-        </button>
       </section>
-      <div class="content" tabindex="-1">
+      <div class="content">
         <form id="searchForm" role="search" hidden>
           <svg><use href="#search" /></svg>
           <input
@@ -324,6 +315,7 @@
         /><button class="primary">Add</button>
       </form>
       <p>Profiles and watchlists stay on this device.</p>
+      <button id="rotation" class="secondary">Pause slideshow</button>
       <button id="settings" disabled>
         <svg><use href="#gear" /></svg>User settings <span>Coming soon</span>
       </button>

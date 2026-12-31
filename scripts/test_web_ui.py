@@ -115,19 +115,28 @@ def check_appearance(browser):
     assert page.get_attribute("#theme", "aria-label") == "Switch to light mode"
     page.click("#theme")
     assert page.get_attribute("html", "data-theme") == "light"
-    assert page.get_attribute("#rotation", "aria-label") == "Pause slideshow"
+    assert page.is_hidden("#carousel")
+    assert page.locator("#hero #rotation, #browseDown").count() == 0
+    assert page.evaluate("""() => {
+        const bottom = selector => document.querySelector(selector).getBoundingClientRect().bottom;
+        return bottom('#hero') - bottom('.actions') <= 28;
+    }""")
 
     # Let IntersectionObserver report that the spotlight is on screen.
     page.wait_for_timeout(200)
     assert page.inner_text("#featured") == "Sample film"
     page.clock.fast_forward(7100)
     assert page.inner_text("#featured") == "Sample series"
+    page.click("#profile")
     page.click("#rotation")
+    page.click("#profiles .close")
     page.clock.fast_forward(8000)
     assert page.inner_text("#featured") == "Sample series"
     # The last slide wraps to the first without a preview strip.
     assert not page.locator("#thumbs, .thumb").count()
+    page.click("#profile")
     page.click("#rotation")
+    page.click("#profiles .close")
     page.clock.fast_forward(7100)
     assert page.inner_text("#featured") == "Sample film"
     page.click("#profile")
@@ -139,7 +148,9 @@ def check_appearance(browser):
     page.clock.fast_forward(7100)
     assert page.inner_text("#featured") == "Sample series"
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_selector('#rotation[aria-label="Resume slideshow"]')
+    page.click("#profile")
+    page.get_by_role("button", name="Resume slideshow").wait_for()
+    page.click("#profiles .close")
     page.clock.fast_forward(8000)
     assert page.inner_text("#featured") == "Sample series"
     page.press("#featureLink", "ArrowRight")
@@ -175,6 +186,8 @@ def exercise(browser, video, android):
     ids = page.locator("[id]").evaluate_all("nodes => nodes.map(node => node.id)")
     assert len(ids) == len(set(ids))
     assert page.locator("video,#watch,#file,#direct").count() == 0
+    assert page.locator("#hero #rotation, #browseDown").count() == 0
+    assert page.is_visible("#carousel") == (not android)
     assert page.locator("#hero").bounding_box()["y"] == 0
     assert page.locator("header").bounding_box()["y"] == 0
     assert page.locator("#hero").bounding_box()["height"] >= page.viewport_size["height"] - (70 if android else 0)
