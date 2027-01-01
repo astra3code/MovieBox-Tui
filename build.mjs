@@ -29,3 +29,10 @@ for (const [, path] of html.matchAll(/(?:href|src)="\/(.+?)"/g)) {
 write('public/index.html', html);
 write(dir + '/index.html', html);
 console.log('Created the download page, /v1/app and /v1/apk/' + code + '/');
+
+// The CDN still serves the previous deployment during a Render build. Log
+// regressions without preventing a new deployment from repairing the site.
+if (process.env.RENDER === 'true') {
+  try { await import('./verify.mjs'); }
+  catch (e) { console.warn(e.message); }
+}

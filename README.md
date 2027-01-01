@@ -10,3 +10,7 @@ The app reads the signed update location from the separate `playbox-config` bran
 2. Add the APK, its SHA-256 file, the TV screenshot and the PDF under `public/`, following the existing filenames. Update `release.json` with the verified code, version, notes, checksum and bytes. Update the channel count and minimum Android version in `page.html` if they change.
 3. Run the build and test the page, feed, and download. Publish only the release files to `playbox-release`. Keep signing keys, databases, logins, and the portable admin archive private.
 4. Verify the Render deployment and compare the downloaded APK checksum to the original. The signed location only needs changing when the update host moves.
+
+## Verify a live deployment
+
+Run `node verify.mjs` with Node 22 or later. This checks the signed location using the public key extracted from the Android signing certificate, the exact feed route without redirects, both browser entry points, the guide and the APK bytes. It exits with an error on any failed check. Render also runs the same checks against the currently live site during the next build. A network failure during that diagnostic does not prevent a corrective deployment.
