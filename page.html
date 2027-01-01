@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c0c0e">
+<meta name="description" content="Get Playbox for Android. Browse 450 African and international TV channels, plus movies, shows and sports.">
+<title>Playbox for Android · {version}</title>
+<link rel="icon" href="/playbox.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" href="/outfit.woff2" crossorigin>
+<style>
+@font-face{font-family:Outfit;src:url(/outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--yellow:#facd16;--text:#f9f9fa;--muted:#b7b7be;--line:#313135}
+body{margin:0;background:#0c0c0e;color:var(--text);font:400 17px/1.52 Outfit,system-ui,sans-serif}
+header,main,footer{width:min(1100px,88%);margin:auto}
+header,footer,.brand,a{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{height:100px}
+.brand{gap:11px;font-size:29px;letter-spacing:-1.4px;font-weight:750}
+a{gap:9px;text-decoration:none;color:inherit;font-weight:500}
+a:hover,summary:hover{color:var(--yellow)}
+:focus-visible{outline:3px solid #90baf5;outline-offset:5px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:5vw;min-height:calc(100svh - 185px);padding:28px 0 56px}
+h1{font-size:clamp(55px,6.2vw,94px);line-height:.99;letter-spacing:-.055em;font-weight:700;margin:18px 0 24px}
+h1 span{color:var(--yellow)}
+b{font-weight:600}
+small{color:var(--muted);font-weight:500;font-size:15px}
+p{max-width:445px;margin:0 0 32px;color:var(--muted);font-size:clamp(18px,1.45vw,21px)}
+.download{background:var(--yellow);color:#111;border-radius:40px;padding:16px 30px;width:fit-content;font-size:19px;font-weight:650;gap:12px}
+.download:hover{color:#111;background:#ffdb45}
+details{font-size:16px;max-width:430px;margin-top:16px}
+summary{cursor:pointer;width:fit-content;list-style:none;display:flex;align-items:center;gap:7px;padding:7px 0;font-weight:500}
+summary::-webkit-details-marker{display:none}
+summary svg{width:17px}
+details[open] summary svg{transform:rotate(180deg)}
+ol{padding-left:20px;margin:6px 0 0;color:var(--muted)}
+li{padding:4px}
+figure{margin:0;display:grid;place-items:center;position:relative;isolation:isolate}
+figure:before{content:"";position:absolute;width:98%;max-width:465px;aspect-ratio:1;border-radius:50%;background:var(--yellow);z-index:-1}
+figure img{display:block;width:clamp(265px,33vh,360px);height:auto;max-width:82%;border:6px solid #29292a;border-radius:13% / 6.2%;box-shadow:0 0 0 2px #66666a,0 24px 52px #0009}
+footer{border-top:1px solid var(--line);font-size:14px;gap:16px;color:var(--muted);padding:23px 0 29px}
+footer a{flex-shrink:0}
+@media(max-width:740px){
+ header{height:75px;font-size:15px}.brand{font-size:24px;gap:8px}.brand img{width:31px;height:31px}
+ main{grid-template-columns:1fr;text-align:center;gap:34px;padding:34px 0 44px}
+ h1{font-size:clamp(45px,12.7vw,70px);margin:14px 0 18px}
+ p,.download,details,summary{margin-inline:auto}p{font-size:17px;margin-bottom:24px}
+ .download{justify-content:center;width:min(100%,330px)}details{margin-top:12px}ol{text-align:left}
+ figure img{width:252px}figure:before{max-width:350px}footer{flex-direction:column;text-align:center;gap:9px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><img src="/playbox.svg" width="38" height="38" alt="">Playbox</div>
+<a href="/Playbox-{version}-channels.pdf">Channel guide <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</header>
+<main>
+<section>
+<small>Version {version} &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; {size} MB</small>
+<h1>Playbox<br><span>for Android</span></h1>
+<p>Explore 450 live TV channels from Africa and around the world, alongside movies, series and sports.</p>
+<a class="download" href="/Playbox-{version}.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></svg>Download APK</a>
+<details>
+<summary>How to install <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+<ol>
+<li>Open <b>Playbox-{version}.apk</b> in your Android downloads.</li>
+<li>If prompted, allow your browser to install this app only if you trust the source.</li>
+<li>Tap <b>Install</b> or <b>Update</b>. Keep your existing Playbox app installed to preserve its downloads and settings.</li>
+<li>Turn off the browser’s installation permission if you enabled it.</li>
+</ol>
+</details>
+</section>
+<figure><img src="/Playbox-{version}-tv.png" width="585" height="1266" alt="Playbox Live TV with a country filter, favorites and a featured Africanews channel"></figure>
+</main>
+<footer><span>Channel availability varies by region and broadcaster.</span><a href="/Playbox-{version}.apk.sha256" download>APK checksum (SHA-256)</a></footer>
+</body>
+</html>
