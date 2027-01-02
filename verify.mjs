@@ -3,6 +3,7 @@ import { readFileSync as read } from 'node:fs';
 import { verify, createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 const origin = 'https://playbox-android.onrender.com';
+const cloud = 'https://playbox-admin-console.lovable.app';
 const location = 'https://raw.githubusercontent.com/astra3code/MovieBox-Tui/playbox-config/playbox.json';
 
 async function request(url, redirect = 'error') {
@@ -15,10 +16,31 @@ async function request(url, redirect = 'error') {
 const checks = {
   async signature() {
     const cfg = await (await request(location)).json();
-    assert.equal(cfg.origin, origin);
+    assert([origin, cloud].includes(cfg.origin), 'Unexpected update service');
     const msg = Buffer.from(['playbox-admin-v1', cfg.issued, cfg.origin].join('\n'));
     assert(verify('SHA256', msg, read('android-public.pem'), Buffer.from(cfg.signature, 'base64')));
-    console.log('Verified the public location signature');
+    console.log('Verified the public location signature for', cfg.origin);
+    if (cfg.origin === cloud) {
+      const result = await request(cloud + '/v1/app');
+      const body = await result.text();
+      assert(Buffer.byteLength(body) < 64000);
+      const {features, messages, release} = JSON.parse(body);
+      assert(Array.isArray(messages) && messages.length <= 10);
+      for (const key of ['external', 'trailers', 'downloads']) {
+        assert.equal(typeof features[key], 'boolean');
+      }
+      assert(Number.isSafeInteger(release.code) && release.code >= 13);
+      assert.match(release.version, /^\d+\.\d+\.\d+$/);
+      const url = cloud + '/v1/apk/' + release.code;
+      const res = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(18000)});
+      assert([301, 302, 303, 307, 308].includes(res.status));
+      const apk = origin + '/Playbox-' + release.version + '.apk';
+      assert.equal(res.headers.get('location'), apk);
+      const data = Buffer.from(await (await request(apk)).arrayBuffer());
+      assert.equal(data.length, release.bytes);
+      assert.equal(createHash('sha256').update(data).digest('hex'), release.sha256);
+      console.log('Cloud update and APK match', release.code, release.version);
+    }
   },
   async download() {
     const res = await request(origin + '/v1/app');
